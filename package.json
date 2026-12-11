@@ -1,0 +1,12 @@
+{
+  "name": "mipt-survive-rpg",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Один день до зачёта — автономный RPG greybox в сеттинге МФТИ",
+  "scripts": {
+    "start": "node scripts/serve.cjs",
+    "test": "node --test tests/*.test.cjs",
+    "build": "node scripts/build.cjs"
+  },
+  "engines": { "node": ">=20" }
+}
