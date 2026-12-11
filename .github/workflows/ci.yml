@@ -1,0 +1,28 @@
+name: Prototype checks and portable build
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  check-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check JavaScript syntax
+        run: |
+          node --check src/content.js
+          node --check src/core.js
+          node --check src/game.js
+          node --check scripts/build.cjs
+          node --check scripts/serve.cjs
+      - name: Test rules and saves
+        run: node --test tests/*.test.cjs
+      - name: Create portable build
+        run: node scripts/build.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mipt-survive-rpg-${{ github.sha }}
+          path: dist/mipt-survive-rpg/
+          if-no-files-found: error

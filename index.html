@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17292d">
+  <title>МФТИ · До зачёта — RPG-прототип</title>
+  <link rel="stylesheet" href="src/style.css">
+  <script defer src="src/content.js"></script>
+  <script defer src="src/core.js"></script>
+  <script defer src="src/game.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">М</span><div><h1>МФТИ <span>/ до зачёта</span></h1><p>Один день. Несколько решений.</p></div></div>
+    <div class="day-clock"><span>ПЯТНИЦА · ДЕНЬ 01</span><strong id="clock">08:00</strong><small id="time-left">До 18:00 · 10 ч</small></div>
+    <nav aria-label="Меню игры">
+      <button id="help-button" class="quiet">Как играть</button>
+      <button id="save-button" class="quiet">Скачать сейв</button>
+      <button id="load-button" class="quiet">Загрузить</button>
+      <button id="restart-button" class="quiet">Новый день</button>
+    </nav>
+  </header>
+  <main>
+    <section class="world-panel" aria-label="Кампус">
+      <div class="section-line"><span><i class="status-dot"></i> КАМПУС · GREYBOX</span><span id="location">Общежитие</span></div>
+      <div class="canvas-wrap">
+        <canvas id="world" width="960" height="640" tabindex="0" aria-label="Кампус МФТИ. Перемещайтесь WASD или стрелками. E — взаимодействие с ближайшим объектом."></canvas>
+        <div class="map-legend"><span><i class="legend-player"></i> Ты</span><span><i></i> NPC / занятия</span><span><i class="legend-item"></i> Предмет</span></div>
+      </div>
+      <div class="interaction-bar"><div><span class="eyebrow">РЯДОМ</span><strong id="nearby-name">Осмотрись в комнате</strong></div><button id="interact-button" class="primary" disabled>Взаимодействовать <kbd>E</kbd></button></div>
+      <div class="controls"><span><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> идти</span><span><kbd>E</kbd> действие</span><span><kbd>I</kbd> рюкзак</span><span><kbd>Esc</kbd> закрыть</span><span>Время идёт только при выборе действий</span></div>
+      <p id="notice" class="notice" role="status" aria-live="polite">Начни новый день или продолжи сохранение.</p>
+    </section>
+    <aside class="sidebar" aria-label="Персонаж и цель">
+      <section class="panel objective"><span class="eyebrow">ГЛАВНАЯ ЦЕЛЬ</span><h2>Пережить день.<br>Получить зачёт.</h2><p>Подготовься и найди преподавателя в главном корпусе до 18:00.</p><div id="quest-list"></div></section>
+      <section class="panel"><div class="panel-title"><h2>Первокурсник</h2><span id="level">Уровень 1</span></div><div id="resources"></div><div class="skills"><div><span>Теория</span><strong id="theory">1</strong></div><div><span>Практика</span><strong id="practice">1</strong></div><div><span>Деньги</span><strong id="money">60 ₽</strong></div></div><div class="xp-row"><span id="xp">0 / 40 опыта</span><span id="friendship">Без бонуса группы</span></div><div id="level-choices"></div></section>
+      <section class="panel exam-card"><div class="panel-title"><h2>Готовность к зачёту</h2><span>порог 14</span></div><div class="score-row"><div><span>Теорема</span><strong id="theory-score">6</strong></div><div><span>Задача</span><strong id="practice-score">6</strong></div></div><p id="readiness"></p></section>
+      <button id="inventory-button" class="inventory-button"><span>Рюкзак <kbd>I</kbd></span><strong id="inventory-count">0 / 8</strong></button>
+    </aside>
+    <section class="journal panel"><div class="panel-title"><h2>Дневник дня</h2><span>Последние события</span></div><ol id="journal"></ol></section>
+  </main>
+  <footer><span>RPG · прототип 0.1.0 · только примитивы</span><a href="docs/production-pipeline.md">Производственный план</a><a href="docs/defense-brief.html">Лист защиты</a><button id="report-button" class="text-button">Выгрузить плейтест</button><span id="save-status">Сохранение на этом устройстве</span></footer>
+  <dialog id="modal" aria-labelledby="modal-title"><div class="modal-top"><span class="eyebrow" id="modal-label">ДО ЗАЧЁТА</span><button id="close-modal" aria-label="Закрыть окно">×</button></div><h2 id="modal-title"></h2><div id="modal-body"></div><div id="modal-actions"></div></dialog>
+  <input id="save-file" type="file" accept=".json,application/json" hidden>
+</body>
+</html>
