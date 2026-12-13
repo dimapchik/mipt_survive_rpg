@@ -11,7 +11,7 @@ namespace MiptRpg
     {
         public static int LastFailed;
         static void Assert(bool condition,string message) {if(!condition)throw new Exception(message);}
-        static void At(GameModel m,string id) {var p=Content.Place(id);m.State.x=p.x;m.State.z=p.z-1;}
+        static void At(GameModel m,string id) {var p=Content.Place(id);m.State.location=p.location;m.State.x=p.x;m.State.z=p.z-1;}
         static void Act(GameModel m,string type,string id="",int amount=0)
         {var r=m.Execute(new GameCommand(type,id,amount));Assert(r.ok,type+": "+r.message);}
         static void WaitTo(GameModel m,int minute)
@@ -98,7 +98,7 @@ namespace MiptRpg
             check("One overdue subject becomes debt while week continues",()=>{
                 var m=new GameModel();WaitTo(m,Content.Course("math").Deadline+1);
                 Assert(m.Progress("math").status=="debt"&&m.State.phase=="playing","debt independent of week");
-                Assert(m.Progress("physics").status=="pending","later deadline remains open");
+                Assert(m.Progress("cpp").status=="pending","later deadline remains open");
                 At(m,"professor");Assert(!m.Execute(new GameCommand("Exam","math")).ok,"no late submission");
             });
             check("Football and cinema have different time/resource effects",()=>{
@@ -110,13 +110,13 @@ namespace MiptRpg
             check("Group preparation is limited to once per day",()=>{
                 var m=new GameModel();At(m,"lev");Act(m,"Group","math");
                 Assert(m.Progress("math").homework==1,"group homework");
-                Assert(!m.Execute(new GameCommand("Group","physics")).ok,"daily limit");
-                Sleep(m);At(m,"lev");Act(m,"Group","physics");
+                Assert(!m.Execute(new GameCommand("Group","cpp")).ok,"daily limit");
+                Sleep(m);At(m,"lev");Act(m,"Group","cpp");
             });
             check("Inventory pickup, storage, consumption and shop budget",()=>{
                 var m=new GameModel();At(m,"notes");Act(m,"Pickup","notes");
                 Assert(!m.Execute(new GameCommand("Pickup","notes")).ok,"one pickup");
-                Act(m,"UseNotes","physics");Assert(m.State.notes==0&&m.Progress("physics").knowledge==1,"consume");
+                Act(m,"UseNotes","cpp");Assert(m.State.notes==0&&m.Progress("cpp").knowledge==1,"consume");
                 At(m,"vendor");Act(m,"Buy","coffee");Act(m,"Buy","coffee");Act(m,"Buy","coffee");
                 Assert(m.State.money==0&&m.State.coffee==3,"budget");
                 Assert(!m.Execute(new GameCommand("Buy","apple")).ok,"insufficient money");
@@ -124,7 +124,7 @@ namespace MiptRpg
             });
             check("Unknown and remote commands leave the model unchanged",()=>{
                 var m=new GameModel();string before=JsonUtility.ToJson(m.State);
-                foreach(var c in new[]{new GameCommand("Exam","math"),new GameCommand("Homework","physics"),new GameCommand("bad"),new GameCommand("Learn","unknown")})
+                foreach(var c in new[]{new GameCommand("Exam","math"),new GameCommand("Homework","cpp"),new GameCommand("bad"),new GameCommand("Learn","unknown")})
                 {Assert(!m.Execute(c).ok,"invalid command");Assert(JsonUtility.ToJson(m.State)==before,"atomicity");}
             });
             check("Exhaustion and unfinished week produce terminal outcomes",()=>{
@@ -142,7 +142,8 @@ namespace MiptRpg
             });
             check("Corrupted, incompatible and impossible saves are rejected",()=>{
                 var json=SaveData.Encode(GameState.New());
-                bool rejected=false;try{SaveData.Decode(json.Replace("\"version\": 2","\"version\": 3"));}catch{rejected=true;}
+                var envelope=JsonUtility.FromJson<SaveEnvelope>(json);envelope.version=99;
+                bool rejected=false;try{SaveData.Decode(JsonUtility.ToJson(envelope));}catch{rejected=true;}
                 Assert(rejected,"future version");
                 rejected=false;try{SaveData.Decode("{broken");}catch{rejected=true;}Assert(rejected,"broken JSON");
                 var bad=GameState.New();bad.energy=-1;
@@ -161,18 +162,111 @@ namespace MiptRpg
                 Attend(m,"m1");Attend(m,"p1");Attend(m,"c1");
                 Prepare(m,"Homework","math");Rest(m);Prepare(m,"Homework","math");Sleep(m);
                 Attend(m,"m2");Attend(m,"p2");Attend(m,"c2");
-                Prepare(m,"Homework","physics");Prepare(m,"Homework","physics");Rest(m);Sleep(m);
+                Prepare(m,"Homework","cpp");Prepare(m,"Homework","cpp");Rest(m);Sleep(m);
                 Exam(m,"math");Assert(m.Progress("math").status=="passed","math on Wednesday");
-                Prepare(m,"Study","physics");
+                Prepare(m,"Study","cpp");
                 Prepare(m,"Homework","code");Prepare(m,"Homework","code");Prepare(m,"Study","code");
                 At(m,"cinema");Act(m,"Film");
                 m=new GameModel(SaveData.Decode(SaveData.Encode(m.State)));Sleep(m);
                 At(m,"football");Act(m,"Football");Sleep(m);
-                Exam(m,"physics");Assert(m.Progress("physics").status=="passed","physics on Friday");
+                Exam(m,"cpp");Assert(m.Progress("cpp").status=="passed","C++ on Friday");
                 Sleep(m);Sleep(m);
                 Exam(m,"code");
                 Assert(m.Day==6&&m.State.phase=="won"&&m.State.courses.All(p=>p.status=="passed"),"Sunday victory");
                 SaveData.Validate(SaveData.Decode(SaveData.Encode(m.State)));
+            });
+            check("Locations isolate interactions, allow round trips and preserve saves",()=>{
+                var m=new GameModel();
+                foreach(var room in Content.Locations)
+                {
+                    if(m.State.location!=room.id)Act(m,"Travel",room.id);
+                    Assert(m.State.location==room.id&&m.State.minute==480,"travel and clock");
+                    foreach(var remote in Content.Places.Where(p=>p.location!=room.id))
+                    {m.State.x=remote.x;m.State.z=remote.z;Assert(!m.Near(remote.id),"remote place blocked");}
+                    m.State.x=0;m.State.z=-6;
+                    m=new GameModel(SaveData.Decode(SaveData.Encode(m.State)));
+                    Assert(m.State.location==room.id,"location round trip");
+                }
+                Assert(!m.Execute(new GameCommand("Travel","missing")).ok,"unknown location");
+                Assert(Content.Locations.Select(p=>p.id).Distinct().Count()==6,"six locations");
+                Assert(Content.Places.Count(p=>p.location=="study"&&p.kind=="npc")>=4,"study NPCs");
+                foreach(var npc in Content.Places.Where(p=>p.kind=="npc"))Assert(Content.Dialogue(npc.id+".root")!=null,"all NPCs talk");
+            });
+            check("Inventory lists only owned items and removes the last consumed item",()=>{
+                var m=new GameModel();Assert(m.InventoryItems.Length==0,"empty inventory");
+                At(m,"apple");Act(m,"Pickup","apple");
+                Assert(m.InventoryItems.SequenceEqual(new[]{"apple"}),"only apple");
+                Act(m,"UseApple");Assert(m.InventoryItems.Length==0,"last apple removed");
+                At(m,"vending");Act(m,"Buy","coffee");
+                Assert(m.InventoryItems.SequenceEqual(new[]{"coffee"}),"vending purchase visible");
+                Act(m,"UseCoffee");Assert(m.InventoryItems.Length==0,"last coffee removed");
+            });
+            check("Every depleted resource causes loss and terminal actions stay locked",()=>{
+                foreach(string resource in new[]{"health","energy","focus","morale"})
+                {
+                    var m=new GameModel();At(m,"desk");
+                    if(resource=="health"){m.State.health=1;m.State.energy=30;}
+                    if(resource=="energy")m.State.energy=10;
+                    if(resource=="focus")m.State.focus=10;
+                    if(resource=="morale")m.State.morale=3;
+                    Act(m,"Study","math");
+                    Assert(m.State.phase=="lost",resource+" terminal");
+                    Assert(!m.Execute(new GameCommand("Travel","dorm")).ok,"cannot escape loss");
+                    SaveData.Validate(SaveData.Decode(SaveData.Encode(m.State)));
+                }
+            });
+            check("Productivity uses all four resources and changes study duration at thresholds",()=>{
+                foreach(string resource in new[]{"health","energy","focus","morale"})
+                foreach(int value in new[]{36,35,16,15})
+                {
+                    var m=new GameModel();
+                    if(resource=="health")m.State.health=value;
+                    if(resource=="energy")m.State.energy=value;
+                    if(resource=="focus")m.State.focus=value;
+                    if(resource=="morale")m.State.morale=value;
+                    int rate=value<=15?50:value<=35?75:100;
+                    int expected=(int)Math.Ceiling(4500d/rate);
+                    Assert(m.Productivity==rate&&m.PreparationMinutes(45)==expected,"threshold "+resource+" "+value);
+                    int before=m.State.minute;Prepare(m,"Study","math");
+                    Assert(m.State.minute-before==expected,"actual duration");
+                }
+            });
+            check("Low productivity reduces lesson gain without extending a scheduled class",()=>{
+                var m=new GameModel();m.State.health=15;Attend(m,"m1");
+                Assert(m.Progress("math").knowledge==1&&m.State.xp==10&&m.State.minute==630,"reduced knowledge and XP");
+            });
+            check("Overwork harms health; recovery and food restore it without extra injury",()=>{
+                var m=new GameModel();m.State.health=50;m.State.energy=20;
+                Act(m,"Wait","",30);Assert(m.State.health==48,"one health per 15 min");
+                Rest(m);Assert(m.State.health==56,"rest health");
+                Sleep(m);Assert(m.State.health==81,"sleep health");
+                At(m,"apple");Act(m,"Pickup","apple");Act(m,"UseApple");Assert(m.State.health==86,"food health");
+            });
+            check("Dorm leisure has distinct costs and cannot run from another room",()=>{
+                var m=new GameModel();At(m,"boardgames");Act(m,"BoardGames");Assert(m.State.minute==525,"boardgame duration");
+                At(m,"console");Act(m,"Console");Assert(m.State.minute==585,"console duration");
+                Act(m,"Travel","field");Assert(!m.Execute(new GameCommand("BoardGames")).ok,"remote entertainment blocked");
+            });
+            check("Old v2 save migrates to C++ and rooms with progress intact",()=>{
+                var m=new GameModel();Attend(m,"m1");Prepare(m,"Homework","cpp");
+                m.State.version=2;m.Progress("cpp").id="physics";m.State.x=-10;m.State.z=6;
+                string state=JsonUtility.ToJson(m.State).Replace("\"health\":100,","").Replace("\"location\":\"study\",",""),digest;
+                using(var hash=System.Security.Cryptography.SHA256.Create())digest=BitConverter.ToString(hash.ComputeHash(System.Text.Encoding.UTF8.GetBytes(state))).Replace("-","");
+                var json=JsonUtility.ToJson(new SaveEnvelope {version=2,state=state,digest=digest});
+                var migrated=SaveData.Decode(json);
+                Assert(migrated.version==3&&migrated.health==100&&migrated.location=="study","migration defaults");
+                Assert(migrated.courses.First(p=>p.id=="cpp").homework==1&&migrated.attended.Contains("m1"),"progress preserved");
+                Assert(migrated.minute==m.State.minute&&migrated.xp==m.State.xp,"clock and XP preserved");
+            });
+            check("Strong grades do not bypass health and morale requirements at exams",()=>{
+                foreach(string resource in new[]{"health","morale"})
+                {
+                    var m=Ready("math");
+                    if(resource=="health")m.State.health=19;else m.State.morale=19;
+                    Assert(!m.Preview("math").ready,"low "+resource+" prevents readiness");
+                    Act(m,"Exam","math");
+                    Assert(m.Progress("math").status=="pending"&&m.Progress("math").attempts==1,"failed attempt with good grades");
+                }
             });
             LastFailed=report.failed;return JsonUtility.ToJson(report,true);
         }

@@ -1,7 +1,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$BuildPath,
     [string]$OutputPath,
-    [string]$Version = '0.2.0'
+    [string]$Version = '0.3.0'
 )
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
@@ -42,7 +42,7 @@ try {
         $writer.WriteLine("MIPT Survive RPG $Version / Windows x64")
         $writer.WriteLine('Распакуйте весь архив и запустите MIPTSurviveRPG.exe. Папки Data, MonoBleedingEdge и DLL должны оставаться рядом.')
         $writer.WriteLine('Unity, браузер и интернет не нужны. Управление: docs/build-readme.md. Сценарий показа и демонстрационный сейв: docs/submission.md.')
-        $writer.WriteLine('PDF для сдачи: output/pdf/production-pipeline.pdf и output/pdf/defense-brief.pdf. Игровая версия 0.2.0; комплект содержит обновлённые документы.')
+        $writer.WriteLine('PDF для сдачи: output/pdf/production-pipeline.pdf и output/pdf/defense-brief.pdf. Игровая версия 0.3.0; отдельные локации, здоровье и продуктивность.')
         $writer.WriteLine('Исходники и актуальные материалы: https://github.com/dimapchik/mipt_survive_rpg')
     } finally { $writer.Dispose() }
 } finally { $archive.Dispose(); $stream.Dispose() }

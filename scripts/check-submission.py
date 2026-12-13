@@ -37,10 +37,10 @@ for name, lower, upper in [("production-pipeline", 8, 15), ("defense-brief", 1, 
 envelope = json.loads((ROOT / "docs/demo/before-math.json").read_text(encoding="utf-8"))
 digest = hashlib.sha256(envelope["state"].encode("utf-8")).hexdigest().upper()
 state = json.loads(envelope["state"])
-if envelope["version"] != 2 or envelope["digest"] != digest or state["version"] != 2:
+if envelope["version"] != 3 or envelope["digest"] != digest or state["version"] != 3:
     errors.append("Demo save version or SHA-256 is invalid")
 math = next(course for course in state["courses"] if course["id"] == "math")
-if state["phase"] != "playing" or state["minute"] != 3360 or math["homework"] != 1 or not {"m1", "m2"} <= set(state["attended"]):
+if state["location"] != "study" or state["health"] != 100 or state["phase"] != "playing" or state["minute"] != 3360 or math["homework"] != 1 or not {"m1", "m2"} <= set(state["attended"]):
     errors.append("Demo does not start at the documented Wednesday preparation point")
 
 if errors:

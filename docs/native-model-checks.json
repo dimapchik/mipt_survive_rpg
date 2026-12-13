@@ -1,7 +1,7 @@
 {
-    "passed": 18,
+    "passed": 27,
     "failed": 0,
-    "version": "0.2.0",
+    "version": "0.3.0",
     "checks": [
         "PASS Weekly schedule has seven days, unique lessons and distinct deadlines",
         "PASS Hardcoded dialogue graph is valid and branches",
@@ -20,6 +20,15 @@
         "PASS Save round-trip preserves skills, inventory, conversation and schedule",
         "PASS Corrupted, incompatible and impossible saves are rejected",
         "PASS Observer fires for successful commands and loaded states only",
-        "PASS Complete seven-day route closes all three subjects and survives reload"
+        "PASS Complete seven-day route closes all three subjects and survives reload",
+        "PASS Locations isolate interactions, allow round trips and preserve saves",
+        "PASS Inventory lists only owned items and removes the last consumed item",
+        "PASS Every depleted resource causes loss and terminal actions stay locked",
+        "PASS Productivity uses all four resources and changes study duration at thresholds",
+        "PASS Low productivity reduces lesson gain without extending a scheduled class",
+        "PASS Overwork harms health; recovery and food restore it without extra injury",
+        "PASS Dorm leisure has distinct costs and cannot run from another room",
+        "PASS Old v2 save migrates to C++ and rooms with progress intact",
+        "PASS Strong grades do not bypass health and morale requirements at exams"
     ]
 }

@@ -84,7 +84,7 @@ def page_chrome(canvas, doc):
     canvas.setFont("Body", 7.5)
     canvas.setFillColor(GREEN)
     canvas.drawString(42, HEIGHT - 24, "МФТИ / Учебная неделя - Производственный пайплайн")
-    canvas.drawString(42, 23, "Unity 0.2.0 | Материалы для сдачи | 13.12.2026")
+    canvas.drawString(42, 23, "Unity 0.3.0 | Материалы для сдачи | 14.12.2026")
     canvas.drawRightString(WIDTH - 42, 23, str(doc.page))
     canvas.restoreState()
 
@@ -140,8 +140,8 @@ def md_blocks(text):
 def production():
     text = (ROOT / "docs/production-pipeline.md").read_text(encoding="utf-8-sig")
     sections = re.split(r"(?m)(?=^## \d+\.)", text)
-    cover = [Spacer(1, 35), p("МФТИ / Учебная неделя", "h1"), p("Производственный пайплайн", "h2"), p("Индивидуальный RPG greybox. Unity 0.2.0. Редакция материалов для сдачи, 13 декабря 2026 года."), Spacer(1, 16)]
-    cover += [p("Задача работы", "h3"), p("Перевести идею студенческого выживания в проверяемый прототип и показать путь от него к небольшому релизу: дизайн, разработка, контент, QA и коммуникация."), p("Статус", "h3"), p("Windows-сборка запускается, 18 проверок модели проходят. Независимый плейтест и устную защиту ещё предстоит провести. Техническая проходимость не доказывает интерес игрока."), Spacer(1, 14), p("Содержание", "h3")]
+    cover = [Spacer(1, 35), p("МФТИ / Учебная неделя", "h1"), p("Производственный пайплайн", "h2"), p("Индивидуальный RPG greybox. Unity 0.3.0. Редакция материалов для сдачи, 14 декабря 2026 года."), Spacer(1, 16)]
+    cover += [p("Задача работы", "h3"), p("Перевести идею студенческого выживания в проверяемый прототип и показать путь от него к небольшому релизу: дизайн, разработка, контент, QA и коммуникация."), p("Статус", "h3"), p("Windows-сборка запускается, 27 проверок модели проходят. Независимый плейтест и устную защиту ещё предстоит провести. Техническая проходимость не доказывает интерес игрока."), Spacer(1, 14), p("Содержание", "h3")]
     for section in sections[1:]:
         cover.append(p(section.splitlines()[0][3:], "small"))
     cover += [Spacer(1, 15), p("[Исходное задание](https://docs.google.com/document/d/1JQ2fV9Ww45Z_2gdHnERClicrDWB0IHUpYOWCGilmDjA/edit)", "small"), p("[Репозиторий и комплект сдачи](https://github.com/dimapchik/mipt_survive_rpg)", "small"), p("Источник идеи: [Phystech Life Simulator](https://github.com/dimapchik/phystech_life_simulator).", "small")]
@@ -178,7 +178,7 @@ def brief():
         item = parser.sections[index]
         return [p(item["title"], "briefhead")] + [p(t, "brief") for t in item["body"]]
     doc = SimpleDocTemplate(str(OUT / "defense-brief.pdf"), pagesize=A4, leftMargin=38, rightMargin=38, topMargin=31, bottomMargin=31, title="МФТИ - Лист защиты A4", author="dimapchik")
-    story = [p("ЛИСТ ЗАЩИТЫ / 0.2.0 / 13.12.2026", "small"), p("МФТИ / Учебная неделя", "h1"), p("RPG о студенческом выживании. Windows x64, Unity, клавиатура и мышь.", "brief")]
+    story = [p("ЛИСТ ЗАЩИТЫ / 0.3.0 / 14.12.2026", "small"), p("МФТИ / Учебная неделя", "h1"), p("RPG о студенческом выживании. Windows x64, Unity, клавиатура и мышь.", "brief")]
     story += section(0)
     # Pair related source sections for the printable one-page layout.
     for a, b in [(1, 2), (3, 4), (5, 6), (8, 9)]:
