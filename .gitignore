@@ -1,6 +1,7 @@
 dist/
 node_modules/
 test-results/
+tmp/
 *.log
 .DS_Store
 Unity/[Ll]ibrary/
@@ -14,6 +15,7 @@ Unity/*.csproj
 Unity/*.sln*
 Unity/[Bb]uilds/
 builds/windows/
+builds/submission/
 builds/*.exe
 builds/*windows*.zip
 builds/*windows*.zip.sha256

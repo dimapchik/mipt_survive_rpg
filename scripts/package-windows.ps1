@@ -30,16 +30,20 @@ try {
         $relative = $file.FullName.Substring($buildRoot.Length).TrimStart('\','/').Replace('\','/')
         [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, "$packageName/$relative", [IO.Compression.CompressionLevel]::Optimal) | Out-Null
     }
-    foreach ($file in Get-ChildItem -LiteralPath (Join-Path $repoRoot 'docs') -File) {
-        [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, "$packageName/docs/$($file.Name)", [IO.Compression.CompressionLevel]::Optimal) | Out-Null
+    foreach ($folder in @('docs','output/pdf')) {
+        foreach ($file in Get-ChildItem -LiteralPath (Join-Path $repoRoot $folder) -File -Recurse) {
+            $relative = $file.FullName.Substring($repoRoot.Length).TrimStart('\','/').Replace('\','/')
+            [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, "$packageName/$relative", [IO.Compression.CompressionLevel]::Optimal) | Out-Null
+        }
     }
     $entry = $archive.CreateEntry("$packageName/START-HERE.txt")
     $writer = [IO.StreamWriter]::new($entry.Open(), [Text.UTF8Encoding]::new($false))
     try {
         $writer.WriteLine("MIPT Survive RPG $Version / Windows x64")
         $writer.WriteLine('Распакуйте весь архив и запустите MIPTSurviveRPG.exe. Папки Data, MonoBleedingEdge и DLL должны оставаться рядом.')
-        $writer.WriteLine('Unity, браузер и интернет не нужны. Управление и правила находятся на стартовом экране и в docs/build-readme.md.')
-        $writer.WriteLine('Исходники: https://github.com/dimapchik/mipt_survive_rpg/tree/codex/mipt-rpg-prototype/Unity')
+        $writer.WriteLine('Unity, браузер и интернет не нужны. Управление: docs/build-readme.md. Сценарий показа и демонстрационный сейв: docs/submission.md.')
+        $writer.WriteLine('PDF для сдачи: output/pdf/production-pipeline.pdf и output/pdf/defense-brief.pdf. Игровая версия 0.2.0; комплект содержит обновлённые документы.')
+        $writer.WriteLine('Исходники и актуальные материалы: https://github.com/dimapchik/mipt_survive_rpg')
     } finally { $writer.Dispose() }
 } finally { $archive.Dispose(); $stream.Dispose() }
 $hash = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
