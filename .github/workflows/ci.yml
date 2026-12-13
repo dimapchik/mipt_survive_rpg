@@ -1,4 +1,4 @@
-name: Prototype checks and portable build
+name: Legacy browser 0.1 checks (not Unity)
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read

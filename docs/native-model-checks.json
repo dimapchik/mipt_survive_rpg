@@ -1,0 +1,25 @@
+{
+    "passed": 18,
+    "failed": 0,
+    "version": "0.2.0",
+    "checks": [
+        "PASS Weekly schedule has seven days, unique lessons and distinct deadlines",
+        "PASS Hardcoded dialogue graph is valid and branches",
+        "PASS Dialogue choices change nodes and reward only once",
+        "PASS Skill tree enforces prerequisites, cost and permanent effects",
+        "PASS Attending requires location and time window; no duplicate credit",
+        "PASS Late arrival misses class; sleep records skipped lessons",
+        "PASS Homework cannot substitute compulsory attendance",
+        "PASS Exam opens only on its date and exact deadline is accepted",
+        "PASS One overdue subject becomes debt while week continues",
+        "PASS Football and cinema have different time/resource effects",
+        "PASS Group preparation is limited to once per day",
+        "PASS Inventory pickup, storage, consumption and shop budget",
+        "PASS Unknown and remote commands leave the model unchanged",
+        "PASS Exhaustion and unfinished week produce terminal outcomes",
+        "PASS Save round-trip preserves skills, inventory, conversation and schedule",
+        "PASS Corrupted, incompatible and impossible saves are rejected",
+        "PASS Observer fires for successful commands and loaded states only",
+        "PASS Complete seven-day route closes all three subjects and survives reload"
+    ]
+}

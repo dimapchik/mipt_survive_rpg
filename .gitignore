@@ -3,3 +3,17 @@ node_modules/
 test-results/
 *.log
 .DS_Store
+Unity/[Ll]ibrary/
+Unity/[Tt]emp/
+Unity/[Oo]bj/
+Unity/[Ll]ogs/
+Unity/[Uu]ser[Ss]ettings/
+Unity/.vs/
+Unity/.vscode/
+Unity/*.csproj
+Unity/*.sln*
+Unity/[Bb]uilds/
+builds/windows/
+builds/*.exe
+builds/*windows*.zip
+builds/*windows*.zip.sha256
