@@ -10,8 +10,6 @@
 |---|---|
 | Готовая Windows-игра и документы одним архивом | [Скачать комплект сдачи](https://github.com/dimapchik/mipt_survive_rpg/releases/download/v0.5.0/mipt-survive-rpg-submission-0.5.0.zip) |
 | Производственный план | [PDF](output/pdf/production-pipeline.pdf) · [исходный текст](docs/production-pipeline.md) |
-| Одностраничный лист защиты | [PDF A4](output/pdf/defense-brief.pdf) · [HTML](docs/defense-brief.html) |
-| Порядок показа и соответствие заданию | [Памятка для сдачи](docs/submission.md) |
 | Исходники актуальной игры | [Unity-проект](Unity/) |
 
 Для игры выбирай файл **mipt-survive-rpg-submission-0.5.0.zip** в Assets релиза. Автоматический архив GitHub «Source code» содержит исходники и не заменяет готовую сборку. Для просмотра PDF на GitHub достаточно открыть ссылку; HTML-лист следует скачать и открыть локально.
