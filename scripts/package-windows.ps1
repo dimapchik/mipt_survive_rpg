@@ -1,7 +1,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$BuildPath,
     [string]$OutputPath,
-    [string]$Version = '0.2.0'
+    [string]$Version = '0.4.0'
 )
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
@@ -36,14 +36,20 @@ try {
             [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, "$packageName/$relative", [IO.Compression.CompressionLevel]::Optimal) | Out-Null
         }
     }
+    $sourceCommit = git -C $repoRoot rev-parse HEAD
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot identify the source commit' }
+    $buildInfo = @{ version=$Version; source_commit=$sourceCommit.Trim(); platform='Windows x64'; source_url="https://github.com/dimapchik/mipt_survive_rpg/tree/$($sourceCommit.Trim())" } | ConvertTo-Json
+    $infoEntry = $archive.CreateEntry("$packageName/BUILD-INFO.json")
+    $infoWriter = [IO.StreamWriter]::new($infoEntry.Open(), [Text.UTF8Encoding]::new($false))
+    try { $infoWriter.WriteLine($buildInfo) } finally { $infoWriter.Dispose() }
     $entry = $archive.CreateEntry("$packageName/START-HERE.txt")
     $writer = [IO.StreamWriter]::new($entry.Open(), [Text.UTF8Encoding]::new($false))
     try {
         $writer.WriteLine("MIPT Survive RPG $Version / Windows x64")
         $writer.WriteLine('Распакуйте весь архив и запустите MIPTSurviveRPG.exe. Папки Data, MonoBleedingEdge и DLL должны оставаться рядом.')
-        $writer.WriteLine('Unity, браузер и интернет не нужны. Управление: docs/build-readme.md. Сценарий показа и демонстрационный сейв: docs/submission.md.')
-        $writer.WriteLine('PDF для сдачи: output/pdf/production-pipeline.pdf и output/pdf/defense-brief.pdf. Игровая версия 0.2.0; комплект содержит обновлённые документы.')
-        $writer.WriteLine('Исходники и актуальные материалы: https://github.com/dimapchik/mipt_survive_rpg')
+        $writer.WriteLine('Unity, браузер и интернет не нужны. Управление: docs/build-readme.md. Выберите «Короткое демо» в главном меню. Сценарий: docs/submission.md.')
+        $writer.WriteLine('PDF для сдачи: output/pdf/production-pipeline.pdf и output/pdf/defense-brief.pdf. Игровая версия 0.4.0; отдельный сейв демо, навыки и проверенный баланс трёх маршрутов.')
+        $writer.WriteLine('Исходники и актуальные материалы: https://github.com/dimapchik/mipt_survive_rpg/releases/tag/v0.4.0')
     } finally { $writer.Dispose() }
 } finally { $archive.Dispose(); $stream.Dispose() }
 $hash = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()

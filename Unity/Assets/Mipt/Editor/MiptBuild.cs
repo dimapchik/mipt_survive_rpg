@@ -49,6 +49,16 @@ public static class MiptBuild
         string report=SelfTests.Run();Debug.Log(report);
         if(SelfTests.LastFailed>0)throw new Exception("MIPT model checks failed.");
     }
+    [MenuItem("MIPT/Export submission checks")]
+    public static void ExportChecks()
+    {
+        string root=Path.GetFullPath(Path.Combine(Application.dataPath,"../.."));
+        string report=SelfTests.Run();
+        File.WriteAllText(Path.Combine(root,"docs/native-model-checks.json"),report,new System.Text.UTF8Encoding(false));
+        if(SelfTests.LastFailed>0)throw new Exception("MIPT model checks failed.");
+        File.WriteAllText(Path.Combine(root,"docs/demo/before-math.json"),SaveData.Encode(DemoScenario.Create()),new System.Text.UTF8Encoding(false));
+        Debug.Log(report);
+    }
     [MenuItem("MIPT/Build Windows prototype")]
     public static void BuildWindows()
     {

@@ -1,0 +1,27 @@
+PASS Only dorm objects are active
+PASS Player spawn in dorm
+PASS Only study objects are active
+PASS Player spawn in study
+PASS Only classroom objects are active
+PASS Player spawn in classroom
+PASS Only faculty objects are active
+PASS Player spawn in faculty
+PASS Only field objects are active
+PASS Player spawn in field
+PASS Only cafe objects are active
+PASS Player spawn in cafe
+PASS Empty inventory
+PASS Only owned apple shown
+PASS Consumed item disappears
+PASS Vending purchase
+PASS Room and inventory survive reload
+PASS New C++ dialogue branch
+PASS Low productivity prices
+PASS Actual homework time
+PASS Health loss opens terminal screen
+PASS Demo starts from legal Wednesday state
+PASS Demo shows actual note-taking benefit
+PASS Demo exam passes through ordinary commands
+PASS Demo completion survives state round trip
+PASS Demo returns to menu without starting a personal week
+PASS GUI rendered
