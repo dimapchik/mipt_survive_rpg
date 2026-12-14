@@ -1,20 +1,58 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>МФТИ · Учебная неделя — лист защиты A4</title>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>МФТИ / Учебная неделя - выжимка A4</title>
 <style>
-@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;background:#e4e8e0;color:#203b3a;font-family:Arial,sans-serif}.sheet{width:210mm;min-height:297mm;margin:16px auto;padding:14mm;background:#fff}.kicker{font:10px Consolas,monospace;letter-spacing:1.6px;color:#667970}header{border-bottom:3px solid #3e6657;padding-bottom:15px;margin-bottom:18px}h1{font-size:35px;letter-spacing:-1.3px;margin:9px 0 7px}header p{font-size:12px;margin:0;color:#62776d}.lead{font-size:15px;line-height:1.5;margin:0 0 17px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:15px 25px}section{break-inside:avoid}h2{font-size:13px;margin:0 0 7px;color:#355f51}p,li{font-size:11.5px;line-height:1.55;margin:0 0 7px}ul{padding-left:16px;margin:0}.wide{grid-column:1/-1}.box{padding:13px;background:#edf1e8;border-left:3px solid #829d7f}.label{font-weight:bold}.patterns p{margin-bottom:9px}.bottom{border-top:1px solid #cbd6c8;margin-top:18px;padding-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:25px}footer{margin-top:15px;font:9px/1.6 Consolas,monospace;color:#63796f;overflow-wrap:anywhere}a{color:inherit}@media print{body{background:white}.sheet{margin:0;min-height:0;height:297mm;overflow:visible}a{text-decoration:none}}@media screen and (max-width:820px){.sheet{width:100%;margin:0;padding:24px}.grid,.bottom{grid-template-columns:1fr}.wide{grid-column:auto}}
-</style></head><body><main class="sheet">
-<header><div class="kicker">ЛИСТ ЗАЩИТЫ · ВЕРСИЯ 0.5.0 · 14.12.2026</div><h1>МФТИ / учебная неделя</h1><p>RPG о студенческом выживании · Windows x64 / Unity / клавиатура и мышь · индивидуальный greybox</p></header>
-<p class="lead">Семь дней, чтобы посещать пары, развить персонажа и закрыть три дисциплины в разные сроки.</p>
-<div class="grid">
-<section class="wide box"><h2>Core loop</h2><p>Исследовать кампус → выбрать учёбу, поручение или восстановление → развить персонажа и потратить ресурсы → проверить готовность на зачёте → скорректировать следующий выбор.</p></section>
-<section><h2>Проверяемая гипотеза</h2><p>Ограниченное время и восстановление сил создают понятные, значимые решения между разными стратегиями подготовки. После недели игрок объясняет последствия и хочет попробовать иной подход.</p><p><strong>Статус:</strong> технически проверено; независимый плейтест ещё не проведён. Автотесты не доказывают интерес.</p></section>
-<section><h2>План плейтеста</h2><p>План: шесть участников, часть вне МФТИ; первый проход без подсказок, затем интервью и добровольный повтор. Результатов пока нет.</p><p>Ориентиры: ≥4/6 понимают цель за 90 с; ≥4/6 называют компромисс; ≥3/6 выигрывают без помощи; ≥4/6 хотят повторить с конкретным изменением.</p></section>
-<section><h2>Что можно продемонстрировать</h2><ul><li>Шесть отдельных локаций, 12 NPC и карта переходов.</li><li>Три дисциплины и дерево из девяти навыков.</li><li>Подбор, хранение и использование предмета.</li><li>Расписание, пары, ДЗ, футбол, кино и настолки.</li><li>4 квеста, журнал Q, автосейв v4 и загрузка.</li></ul></section>
-<section><h2>Правила выбора</h2><p>2 пары + 2 ДЗ без навыков дают только 18 баллов. Дополнительная подготовка или развитие необходимы. Ноль любой ресурсной шкалы — проигрыш. Минимальный показатель ≤35 / ≤15 снижает продуктивность до 75% / 50%: подготовка занимает больше времени.</p><p>Зачёт: <strong>2×знания + ДЗ + ⌊концентрация/25⌋ + навыки ≥22/24/26</strong>. Допуск: 2 пары + 2 ДЗ. СР / ПТ / ВС до 18:00. На ответ час; здоровье, энергия, настроение ≥20; концентрация ≥30.</p></section>
-<section class="patterns"><h2>Три ключевых паттерна</h2><p><strong>Command:</strong> единая проверка действий в <code>MiptModel.cs</code>; удобно тестировать маршруты. Цена — рост числа обработчиков.</p><p><strong>Observer:</strong> Changed уведомляет представление и автосейв. Цена — контроль побочных эффектов и подписок.</p><p><strong>MVC:</strong> правила отделены от Unity-сцены и ввода. Цена — явные связи; View и Controller пока в одном файле.</p></section>
-<section><h2>Три ключевые роли</h2><p><strong>Game / narrative designer:</strong> конфликт ресурсов, баланс, короткие диалоги и интерпретация плейтеста.</p><p><strong>Gameplay / tools programmer:</strong> модель, команды, сохранения, контент и воспроизводимая сборка.</p><p><strong>QA-инженер:</strong> самостоятельный запуск, регрессия, пограничные сейвы и приёмка RC.</p><p>В производстве также нужны level/artist/animator, producer и marketing/community.</p></section>
-<section class="wide"><h2>От greybox к релизу</h2><p>Дизайн и плейтест → архитектура, review и CI → ассеты, анимация и импорт → QA, RC и сборка → анонсы, площадка и обратная связь. Прототип: Kanban с WIP=1; команда: недельные вертикальные срезы; полировка: поток багов по риску.</p></section>
-</div>
-<div class="bottom"><section><h2>Критерий продолжения</h2><p>Понятны компромиссы и есть желание изменить стратегию — развиваем контент. Непонятна навигация — исправляем UI. Понятно, но выбор формален — меняем правила и повторяем тест.</p></section><section><h2>Запуск и проверка</h2><p><strong>Запустить MIPTSurviveRPG.exe → «Короткое демо».</strong> Клик — идти, E — действие, M — карта, Q — задания. Есть экранные кнопки. Проверены 39 тестов модели и 33 проверки UI. ZIP распаковывать целиком.</p></section></div>
-<footer>Репозиторий: <a href="https://github.com/dimapchik/mipt_survive_rpg/releases/tag/v0.5.0">Комплект сдачи v0.5.0</a><br>Документы: docs/production-pipeline.md · docs/playtest.md · docs/qa.md</footer>
-</main></body></html>
+@page{size:A4;margin:18mm 19mm}
+*{box-sizing:border-box}
+body{margin:0;background:#ececec;color:#171717;font-family:Arial,sans-serif}
+.sheet{width:210mm;min-height:297mm;margin:20px auto;padding:18mm 19mm;background:#fff}
+h1{font-size:23pt;font-weight:400;line-height:1.15;margin:0 0 5mm}
+h2{font-size:11.5pt;line-height:1.3;margin:4mm 0 2mm;break-after:avoid}
+h3{font-size:10.5pt;line-height:1.35;margin:2.5mm 0 1mm;break-after:avoid}
+p{font-size:10.5pt;line-height:1.35;margin:0 0 2.2mm;orphans:3;widows:3}
+.meta{font-size:9pt;color:#525252;margin-bottom:4mm}
+.status{font-size:9.5pt;color:#454545}
+.footer{font-size:8.5pt;color:#525252;border-top:1px solid #d5d5d5;margin-top:4mm;padding-top:2mm}
+a{color:inherit}code{font:inherit}
+@media print{body{background:#fff}.sheet{width:auto;min-height:0;margin:0;padding:0}a{text-decoration:none}}
+@media screen and (max-width:820px){.sheet{width:100%;margin:0;padding:24px}}
+</style>
+</head>
+<body>
+<!-- Структурный образец: https://docs.google.com/document/d/1nEgJ7SGiuCf69v_O4tmmMkkUGo6Np3jl7hpbQI_0vuw/edit . Содержание относится к MIPT Survive RPG. -->
+<main class="sheet">
+<h1>Выжимка</h1>
+<p class="meta">МФТИ / Учебная неделя · версия 0.5.0 · 14.12.2026</p>
+
+<section>
+<p><strong>Жанр.</strong> RPG об учебной неделе в МФТИ с развитием персонажа и управлением временем. Прототип - 3D greybox для Windows.</p>
+<p><strong>Core loop.</strong> Сверить расписание и дедлайны → выбрать пару, подготовку, поручение NPC или отдых → получить знания, опыт и навыки, восстановить силы → проверить подготовку на зачёте → скорректировать план недели. Цель - закрыть три дисциплины за семь дней, сохранив состояние персонажа.</p>
+<p><strong>Ключевая гипотеза.</strong> Разные сроки зачётов, ограниченное время и расход сил делают выбор между учёбой, общением и восстановлением значимым. Навыки позволяют менять способ подготовки. Проверяем, понимает ли новый игрок последствия своих решений и хочет ли пройти неделю другой стратегией.</p>
+<p class="status">Технические проверки пройдены. Независимого плейтеста пока нет; интерес не подтверждён.</p>
+</section>
+
+<section>
+<h2>Три ключевых паттерна</h2>
+<h3>Command для игровых действий</h3>
+<p>Посещение пары, зачёт и сдача поручения передаются в <code>GameModel</code> как <code>GameCommand</code>. Модель проверяет время, расстояние, допуск и ресурсы до изменения состояния. Например, яблоко для Сони списывается одновременно с выдачей награды; ошибочная сдача не меняет рюкзак. Команды используются интерфейсом и автотестами. При росте проекта обработчики потребуется разделить по игровым системам.</p>
+<h3>Observer для реакции на изменения</h3>
+<p>После успешной команды модель публикует событие <code>Changed</code>. <code>MiptGame</code> обновляет представление и запускает автосейв; при смене локации пересоздаёт её объекты. Поэтому сохранение не нужно отдельно вызывать из каждой кнопки. Цена подхода - контроль подписок и побочных эффектов: обработчик события не должен повторно выполнять исходное действие.</p>
+<h3>MVC для разделения правил и интерфейса</h3>
+<p>Состояние и правила находятся в <code>MiptModel.cs</code>, расписание, навыки и диалоги - в <code>MiptContent.cs</code>. <code>MiptGame</code> обрабатывает ввод, создаёт локации и рисует UI. Оформление кампуса можно менять без переписывания правил зачёта. Разделение неполное: View и Controller объединены в одном MonoBehaviour; при росте интерфейса их нужно разнести.</p>
+</section>
+
+<section>
+<h2>Ключевые роли</h2>
+<p class="status">Роли совмещает автор; ниже - зоны ответственности для дальнейшего производства.</p>
+<p><strong>Геймдизайнер / нарративный дизайнер.</strong> Проектирует расписание, цены действий, навыки и пороги зачётов. Пишет диалоги и поручения NPC, формулирует гипотезу, проводит плейтест и решает, какие правила менять по наблюдениям.</p>
+<p><strong>Gameplay / tools программист.</strong> Реализует модель, интерфейс, генерацию локаций и сохранения. Делает сборку Windows, поддерживает совместимость сейвов. Следующий этап - разделение панелей UI и настройка Unity CI.</p>
+<p><strong>QA-инженер.</strong> Проверяет полный цикл в EXE, допуски и дедлайны, поражение, загрузку и одноразовые награды. Воспроизводит ошибки, сохраняет сценарии регрессии, проверяет сборки на других компьютерах и понятность игры с новыми игроками.</p>
+</section>
+
+<footer><p class="footer"><a href="https://github.com/dimapchik/mipt_survive_rpg/releases/tag/v0.5.0">Windows-сборка 0.5.0</a> · Запуск: MIPTSurviveRPG.exe → «Короткое демо».</p></footer>
+</main>
+</body>
+</html>
