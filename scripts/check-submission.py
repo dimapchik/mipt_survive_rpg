@@ -13,6 +13,8 @@ checked = 0
 version = (ROOT / "docs/submission-version.txt").read_text().strip()
 game_version = re.search(r'Version="([^"]+)"', (ROOT / "Unity/Assets/Mipt/Scripts/MiptContent.cs").read_text(encoding="utf-8-sig")).group(1)
 save_version = int(re.search(r'public int version=(\d+), minute=', (ROOT / "Unity/Assets/Mipt/Scripts/MiptModel.cs").read_text(encoding="utf-8-sig")).group(1))
+if version != game_version:
+    errors.append("Submission version must match the game version for release")
 for source in [ROOT / "README.md", *sorted((ROOT / "docs").rglob("*.md"))]:
     text = source.read_text(encoding="utf-8-sig")
     for raw in re.findall(r"\[[^\]]+\]\(([^)]+)\)", text):
@@ -57,6 +59,14 @@ if state["location"] != "study" or state["health"] != 100 or state["phase"] != "
 report = json.loads((ROOT / "docs/native-model-checks.json").read_text(encoding="utf-8"))
 if report["version"] != game_version or report["failed"] != 0:
     errors.append("Native test report version/failure mismatch")
+if report["passed"] != len(report["checks"]) or any(not item.startswith("PASS ") for item in report["checks"]):
+    errors.append("Native model report contains inconsistent results")
+tour = (ROOT / "docs/native-tour-checks.txt").read_text(encoding="utf-8").splitlines()
+if not tour or any(not item.startswith("PASS ") for item in tour):
+    errors.append("Native UI report contains a failed or missing check")
+for filename in ["docs/production-pipeline.md", "docs/defense-brief.html", "docs/playtest.md", "docs/balance.md", "docs/side-quests.md", "docs/qa.md"]:
+    if version not in (ROOT / filename).read_text(encoding="utf-8-sig"):
+        errors.append(f"Missing current version: {filename}")
 for filename in ["README.md", "docs/submission.md", "docs/build-readme.md"]:
     content=(ROOT / filename).read_text(encoding="utf-8-sig")
     if f"releases/download/v{version}/" not in content:

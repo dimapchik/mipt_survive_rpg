@@ -7,6 +7,7 @@ from pathlib import Path
 from html import escape, unescape
 from html.parser import HTMLParser
 import os
+import json
 import posixpath
 import re
 
@@ -24,6 +25,8 @@ ROOT = Path(__file__).resolve().parents[1]
 VERSION = (ROOT / "docs/submission-version.txt").read_text().strip()
 RELEASE = "https://github.com/dimapchik/mipt_survive_rpg/releases/tag/v" + VERSION
 SOURCE = "https://github.com/dimapchik/mipt_survive_rpg/blob/v" + VERSION + "/"
+MODEL_CHECKS = json.loads((ROOT / "docs/native-model-checks.json").read_text(encoding="utf-8"))["passed"]
+UI_CHECKS = len((ROOT / "docs/native-tour-checks.txt").read_text(encoding="utf-8").splitlines())
 OUT = ROOT / "output" / "pdf"
 OUT.mkdir(parents=True, exist_ok=True)
 INK = colors.HexColor("#203b3a")
@@ -144,7 +147,7 @@ def production():
     text = (ROOT / "docs/production-pipeline.md").read_text(encoding="utf-8-sig")
     sections = re.split(r"(?m)(?=^## \d+\.)", text)
     cover = [Spacer(1, 35), p("МФТИ / Учебная неделя", "h1"), p("Производственный пайплайн", "h2"), p(f"Индивидуальный RPG greybox. Unity {VERSION}. Редакция материалов для сдачи, 14 декабря 2026 года."), Spacer(1, 16)]
-    cover += [p("Задача работы", "h3"), p("Перевести идею студенческого выживания в проверяемый прототип и показать путь от него к небольшому релизу: дизайн, разработка, контент, QA и коммуникация."), p("Статус", "h3"), p("Windows-сборка запускается, 30 проверок модели проходят. Независимый плейтест и устную защиту ещё предстоит провести. Техническая проходимость не доказывает интерес игрока."), Spacer(1, 14), p("Содержание", "h3")]
+    cover += [p("Задача работы", "h3"), p("Перевести идею студенческого выживания в проверяемый прототип и показать путь от него к небольшому релизу: дизайн, разработка, контент, QA и коммуникация."), p("Статус", "h3"), p(f"Windows-сборка запускается: {MODEL_CHECKS} проверок модели и {UI_CHECKS} проверки интерфейса проходят. В версии {VERSION} есть четыре поручения NPC и сейвы v4. Независимый плейтест и устную защиту ещё предстоит провести; техническая проходимость не доказывает интерес."), Spacer(1, 14), p("Содержание", "h3")]
     for section in sections[1:]:
         cover.append(p(section.splitlines()[0][3:], "small"))
     cover += [Spacer(1, 15), p("[Исходное задание](https://docs.google.com/document/d/1JQ2fV9Ww45Z_2gdHnERClicrDWB0IHUpYOWCGilmDjA/edit)", "small"), p(f"[Комплект сдачи v{VERSION}]({RELEASE})", "small"), p("Источник идеи: [Phystech Life Simulator](https://github.com/dimapchik/phystech_life_simulator).", "small")]

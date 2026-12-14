@@ -10,6 +10,7 @@ $sourceVersion = [regex]::Match($contentSource, 'Version="([^"]+)"').Groups[1].V
 if (-not $sourceVersion -or ($Version -and $Version -ne $sourceVersion)) { throw 'Package version must match Content.Version' }
 $Version = $sourceVersion
 $submissionVersion = (Get-Content -LiteralPath (Join-Path $repoRoot 'docs/submission-version.txt') -Raw).Trim()
+if ($submissionVersion -ne $Version) { throw 'Submission materials must match the game version before packaging' }
 $buildRoot = (Resolve-Path -LiteralPath $BuildPath).Path
 if (-not $OutputPath) { $OutputPath = Join-Path $repoRoot "builds/mipt-survive-rpg-windows-$Version.zip" }
 $archivePath = [IO.Path]::GetFullPath($OutputPath)
@@ -54,7 +55,7 @@ try {
         $writer.WriteLine('Распакуйте весь архив и запустите MIPTSurviveRPG.exe. Папки Data, MonoBleedingEdge и DLL должны оставаться рядом.')
         $writer.WriteLine('Unity, браузер и интернет не нужны. Управление: docs/build-readme.md. Выберите «Короткое демо» в главном меню. Сценарий: docs/submission.md.')
         $writer.WriteLine('Сайд-квесты: поговорите с Асей, Лизой, Сашей или Соней и спросите о поручении. Q — журнал заданий. Правила и перенос сохранений: docs/side-quests.md.')
-        $writer.WriteLine("PDF в output/pdf относятся к зафиксированному комплекту сдачи $submissionVersion. Изменения текущей игры описаны в docs/side-quests.md.")
+        $writer.WriteLine("Игра и PDF в output/pdf относятся к комплекту сдачи $submissionVersion. Сценарий показа: docs/submission.md. Цели и награды: docs/side-quests.md.")
         $writer.WriteLine("Исходники этой сборки: https://github.com/dimapchik/mipt_survive_rpg/tree/$($sourceCommit.Trim())")
         $writer.WriteLine("Комплект сдачи: https://github.com/dimapchik/mipt_survive_rpg/releases/tag/v$submissionVersion")
     } finally { $writer.Dispose() }
