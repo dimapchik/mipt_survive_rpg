@@ -235,7 +235,7 @@ namespace MiptRpg
                 s.attended.Add(lesson.id);s.missed.Remove(lesson.id);
                 int gain=Math.Max(1,2*Productivity/100),experience=20*Productivity/100;
                 var p=Progress(lesson.course);p.knowledge=Math.Min(12,p.knowledge+gain);
-                Effects(-12,-10,-3);Xp(experience);Advance(lesson.End-s.minute);
+                Effects(-12,-10,-6);Xp(experience);Advance(lesson.End-s.minute);
                 return Yes("Посещена пара: "+Content.Course(lesson.course).name+". +"+gain+" знания, +"+experience+" опыта.");
             }
             if(cmd.type=="Wait")
@@ -247,7 +247,7 @@ namespace MiptRpg
             {
                 if(!Near("bed"))return No("Следующий день начинается после сна в общежитии.");
                 int end=Day<6?(Day+1)*1440+480:Content.EndOfWeek;
-                Effects(70,65,35,25);Advance(Math.Max(0,end-s.minute),true);
+                Effects(70,65,12,25);Advance(Math.Max(0,end-s.minute),true);
                 return Yes(Day==6&&s.minute==Content.EndOfWeek?"Учебная неделя завершена.":"Новый день. Сон восстановил силы; проверь ближайшую пару.");
             }
             if(cmd.type=="Rest")
@@ -298,12 +298,12 @@ namespace MiptRpg
                 else if(homework)
                 {
                     p.knowledge=Math.Min(12,p.knowledge+1+(Has("practice")?1:0));p.homework=Math.Min(8,p.homework+1);
-                    Effects(-16,-10,-4);Xp(15);Advance(duration);
+                    Effects(-16,-10,-8);Xp(15);Advance(duration);
                 }
                 else
                 {
                     p.knowledge=Math.Min(12,p.knowledge+2+(Has("notes")?1:0));
-                    Effects(-14,-12,-3);Xp(10);Advance(duration);
+                    Effects(-14,-12,-6);Xp(10);Advance(duration);
                 }
                 return Yes(Content.Course(cmd.id).name+": "+(group?"совместная домашняя работа":homework?"домашняя работа выполнена":"материал разобран")+". "+duration+" мин, продуктивность "+productivity+"%.");
             }
@@ -326,6 +326,30 @@ namespace MiptRpg
             return No("Неизвестная команда.");
         }
     }
+
+    // A reproducible starting point built from ordinary commands; positioning only skips setup walking.
+    public static class DemoScenario
+    {
+        public static GameState Create()
+        {
+            var m=new GameModel();
+            Action<string> at=id=>{var p=Content.Place(id);m.State.location=p.location;m.State.x=p.x;m.State.z=p.z-1;};
+            Action<string,string> act=(type,id)=>{var r=m.Execute(new GameCommand(type,id));if(!r.ok)throw new InvalidOperationException(r.message);};
+            Action<string> attend=id=>{
+                var lesson=Content.Lessons.First(l=>l.id==id);at("lecturer");
+                if(m.State.minute<lesson.Start)m.Execute(new GameCommand("Wait","",lesson.Start-m.State.minute));
+                act("Attend",id);
+            };
+            at("apple");act("Pickup","apple");at("notes");act("Pickup","notes");
+            attend("m1");attend("p1");attend("c1");
+            at("desk");act("Homework","math");at("bed");act("Rest","");
+            at("cinema");act("Film","");at("bed");act("Sleep","");
+            attend("m2");attend("p2");attend("c2");
+            at("desk");act("Homework","cpp");act("Homework","cpp");at("bed");act("Rest","");act("Sleep","");
+            at("desk");SaveData.Validate(m.State);return m.State;
+        }
+    }
+
     [Serializable] public sealed class SaveEnvelope { public int version=3;public string state,digest; }
     public static class SaveData
     {
@@ -338,6 +362,7 @@ namespace MiptRpg
         }
         public static string PathName {get {return Path.Combine(DirectoryPath,"week-v3.json");}}
         public static string LegacyPath {get {return Path.Combine(DirectoryPath,"week-v2.json");}}
+        public static string DemoPath {get {return Path.Combine(DirectoryPath,"demo-v3.json");}}
         public static bool HasSave {get {return File.Exists(PathName)||File.Exists(LegacyPath);}}
         static string Hash(string value)
         { using(var sha=SHA256.Create()) return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(value))).Replace("-",""); }

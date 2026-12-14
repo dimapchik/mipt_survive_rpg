@@ -19,4 +19,9 @@ PASS New C++ dialogue branch
 PASS Low productivity prices
 PASS Actual homework time
 PASS Health loss opens terminal screen
+PASS Demo starts from legal Wednesday state
+PASS Demo shows actual note-taking benefit
+PASS Demo exam passes through ordinary commands
+PASS Demo completion survives state round trip
+PASS Demo returns to menu without starting a personal week
 PASS GUI rendered

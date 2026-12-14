@@ -1,7 +1,7 @@
 {
-    "passed": 27,
+    "passed": 30,
     "failed": 0,
-    "version": "0.3.0",
+    "version": "0.4.0",
     "checks": [
         "PASS Weekly schedule has seven days, unique lessons and distinct deadlines",
         "PASS Hardcoded dialogue graph is valid and branches",
@@ -20,7 +20,10 @@
         "PASS Save round-trip preserves skills, inventory, conversation and schedule",
         "PASS Corrupted, incompatible and impossible saves are rejected",
         "PASS Observer fires for successful commands and loaded states only",
-        "PASS Complete seven-day route closes all three subjects and survives reload",
+        "PASS Three distinct weekly routes win, and academic skills save preparation",
+        "PASS Bare attendance and homework are insufficient even at maximum focus",
+        "PASS Demo skill changes the same preparation from failure to a passing grade",
+        "PASS Sleep restores less mood than social and leisure activities",
         "PASS Locations isolate interactions, allow round trips and preserve saves",
         "PASS Inventory lists only owned items and removes the last consumed item",
         "PASS Every depleted resource causes loss and terminal actions stay locked",
@@ -30,5 +33,46 @@
         "PASS Dorm leisure has distinct costs and cannot run from another room",
         "PASS Old v2 save migrates to C++ and rooms with progress intact",
         "PASS Strong grades do not bypass health and morale requirements at exams"
+    ],
+    "routes": [
+        {
+            "strategy": "unskilled",
+            "phase": "won",
+            "studies": 5,
+            "groups": 0,
+            "skills": 0,
+            "preparationMinutes": 585,
+            "recoveryMinutes": 615,
+            "health": 100,
+            "energy": 90,
+            "focus": 90,
+            "morale": 100
+        },
+        {
+            "strategy": "academic",
+            "phase": "won",
+            "studies": 2,
+            "groups": 0,
+            "skills": 2,
+            "preparationMinutes": 450,
+            "recoveryMinutes": 435,
+            "health": 100,
+            "energy": 90,
+            "focus": 90,
+            "morale": 100
+        },
+        {
+            "strategy": "social",
+            "phase": "won",
+            "studies": 4,
+            "groups": 3,
+            "skills": 2,
+            "preparationMinutes": 540,
+            "recoveryMinutes": 555,
+            "health": 100,
+            "energy": 90,
+            "focus": 90,
+            "morale": 100
+        }
     ]
 }

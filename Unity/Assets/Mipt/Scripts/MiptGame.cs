@@ -12,7 +12,9 @@ namespace MiptRpg
     {
         public Material GreyboxMaterial;
         int uiFrames;
-        bool tourCheck;
+        bool tourCheck, demoMode, demoSaved, demoReloaded;
+        float demoStarted, demoElapsed;
+        bool HasActiveSave {get {return demoMode?File.Exists(SaveData.DemoPath):SaveData.HasSave;}}
         public GameModel Model {get;private set;}
         public string Modal {get;private set;}="intro";
         public string SelectedPlace {get;private set;}="";
@@ -61,24 +63,78 @@ namespace MiptRpg
         }
         void NewWeek()
         {
-            started=true;Model.Replace(GameState.New());route.Clear();SyncPlayer();Modal="";
+            demoMode=false;demoSaved=false;demoReloaded=false;started=true;Model.Replace(GameState.New());route.Clear();SyncPlayer();Modal="";
             Notice="Первая пара: матанализ, ПН 09:00. N — расписание. Одна стартовая точка навыков уже доступна.";
         }
         void Save(bool announce)
         {
             if(tourCheck)return;
-            try {SaveData.Write(Model.State);saveNotice="Автосейв: "+Content.Date(Model.State.minute);if(announce)Notice="Сохранено: "+SaveData.PathName;}
+            try {
+                SaveData.Write(Model.State,demoMode?SaveData.DemoPath:null);
+                if(demoMode&&announce&&Model.Progress("math").status=="passed")demoSaved=true;
+                saveNotice=(demoMode?"Сейв демо: ":"Автосейв: ")+Content.Date(Model.State.minute);
+                if(announce)Notice=demoMode?"Демо сохранено отдельно. F9 — проверить загрузку.":"Сохранено: "+SaveData.PathName;
+            }
             catch(Exception e) {saveNotice="Ошибка сохранения";Notice="Не удалось сохранить: "+e.Message;}
         }
         void Load()
         {
             try
             {
-                var loaded=SaveData.Read();started=true;Model.Replace(loaded);route.Clear();SyncPlayer();
+                var loaded=SaveData.Read(demoMode?SaveData.DemoPath:null);started=true;Model.Replace(loaded);
+                if(demoMode){demoReloaded=demoSaved&&Model.Progress("math").status=="passed";if(demoReloaded)demoElapsed=Time.unscaledTime-demoStarted;}route.Clear();SyncPlayer();
                 Modal=loaded.phase!="playing"?"result":loaded.dialogueNode!=""?"dialogue":"";
                 Notice="Сохранение загружено: "+Content.Date(loaded.minute)+".";
             }
             catch(Exception e) {Notice="Загрузка не удалась. Текущая неделя не изменена. "+e.Message;}
+        }
+        void StartDemo()
+        {
+            demoMode=true;demoSaved=false;demoReloaded=false;demoStarted=Time.unscaledTime;demoElapsed=0;
+            started=true;Model.Replace(DemoScenario.Create());route.Clear();SyncPlayer();Modal="";courseMode="";
+            Notice="Короткое демо: сдай матанализ. Следующий шаг показан справа. Личная неделя сохранена отдельно.";
+        }
+        void MainMenu()
+        {
+            if(started)Save(false);
+            started=false;demoMode=false;demoSaved=false;demoReloaded=false;
+            Model.Replace(GameState.New());route.Clear();SyncPlayer();Open("intro");
+            Notice="Выбери короткое демо или полную неделю.";
+        }
+        public int DemoStep
+        {
+            get {
+                if(!Model.Has("notes"))return 0;
+                if(!Model.State.events.Any(e=>e.kind=="Study"&&e.id=="math"))return 1;
+                if(Model.Progress("math").homework<2)return 2;
+                if(!Model.State.events.Any(e=>e.kind=="UseApple"))return 3;
+                if(!Model.State.events.Any(e=>e.kind=="Talk"&&e.id=="professor"))return 4;
+                if(Model.Progress("math").status!="passed")return 5;
+                if(!demoSaved)return 6;
+                if(!demoReloaded)return 7;
+                return 8;
+            }
+        }
+        static readonly string[] DemoHints={
+            "Навыки [K] → изучи «Конспектирование»: разбор даёт +3 знания вместо +2.",
+            "Предметы [J] → Матанализ → «Разобрать». Посмотри, как выросли знания.",
+            "Предметы [J] → Матанализ → «ДЗ»: заверши допуск 2/2.",
+            "Рюкзак [I] → «Съесть яблоко». Расходник восстановит энергию и исчезнет.",
+            "Закрой окно. Справа «К профессору» → дождись подхода → E → «Поговорить».",
+            "Закрой диалог. Предметы [J] → Матанализ → «Защитить»: сравни балл с порогом 22.",
+            "Матанализ зачтён! Закрой окно и нажми «Сохранить [F5]».",
+            "Нажми «Загрузить [F9]»: проверь, что матанализ остался зачтён.",
+            "Цикл завершён: навык → подготовка → предмет → NPC → зачёт → сохранение и загрузка."
+        };
+        void DrawDemoGuide()
+        {
+            int step=DemoStep;
+            Label(new Rect(1080,465,320,30),step==8?"ДЕМО ЗАВЕРШЕНО":"ДЕМО · шаг "+(step+1)+" / 8",heading);
+            Label(new Rect(1080,505,320,135),DemoHints[step],text);
+            if(step==4||step==5)Btn(new Rect(1080,650,320,38),"К профессору",()=>GoTo("professor"));
+            if(step==1||step==2)Btn(new Rect(1080,650,320,38),"К столу в боталке",()=>GoTo("desk"));
+            if(step==8)Btn(new Rect(1080,650,320,38),"В главное меню",MainMenu);
+            Label(new Rect(1080,707,320,73),"Личная неделя не заменяется.\n"+(step==8?"Время демо: "+Mathf.FloorToInt(demoElapsed/60)+" мин.":"Для полной игры выбери «Новая неделя» в меню."),small);
         }
         void SyncPlayer() {controller.enabled=false;actor.position=new Vector3(Model.State.x,.05f,Model.State.z);controller.enabled=true;}
         void Open(string modal) {route.Clear();Modal=modal;scroll=Vector2.zero;}
@@ -190,6 +246,23 @@ namespace MiptRpg
             Model.State.health=1;Model.State.energy=20;Do("Wait","",15);
             check(Model.State.phase=="lost"&&Modal=="result"&&!Do("Travel","dorm"),"Health loss opens terminal screen");
             yield return CaptureTour(directory,"health-loss");
+            StartDemo();
+            check(demoMode&&DemoStep==0&&Model.State.minute==3360,"Demo starts from legal Wednesday state");
+            yield return CaptureTour(directory,"demo-start");
+            Open("skills");Do("Learn","notes");yield return CaptureTour(directory,"demo-skill");
+            Open("courses");int knowledge=Model.Progress("math").knowledge;Do("Study","math");
+            check(Model.Progress("math").knowledge==knowledge+3&&DemoStep==2,"Demo shows actual note-taking benefit");
+            yield return CaptureTour(directory,"demo-study");
+            Do("Homework","math");Do("UseApple");Travel("faculty");at("professor");
+            Do("Talk","professor");Open("dialogue");yield return CaptureTour(directory,"demo-dialogue");
+            Do("Reply","",1);Do("CloseTalk");Open("courses");Do("Exam","math");
+            check(Model.Progress("math").status=="passed"&&DemoStep==6,"Demo exam passes through ordinary commands");
+            yield return CaptureTour(directory,"demo-exam");
+            Model.Replace(SaveData.Decode(SaveData.Encode(Model.State)));demoSaved=true;demoReloaded=true;Close();
+            check(DemoStep==8,"Demo completion survives state round trip");
+            yield return CaptureTour(directory,"demo-complete");
+            MainMenu();yield return CaptureTour(directory,"intro");
+            check(!started&&!demoMode&&Modal=="intro","Demo returns to menu without starting a personal week");
             check(uiFrames>0,"GUI rendered");
             File.WriteAllText(Path.Combine(directory,"tour-checks.txt"),string.Join("\n",results));
             Debug.Log("MIPT_TOUR_CHECK "+(passed?"PASS":"FAIL")+" checks="+results.Count);
@@ -407,6 +480,8 @@ namespace MiptRpg
             Label(new Rect(42,123,740,30),Content.Location(s.location).name+" · отдельная локация",heading);
             Btn(new Rect(823,120,190,37),"Карта кампуса [M]",()=>Open("map"),started);
             Label(new Rect(1080,426,320,28),"Бюджет: "+s.money+" ₽   ·   Рюкзак: "+Model.InventoryCount+"/8",small);
+            if(demoMode)DrawDemoGuide();else
+            {
             var next=Model.NextLesson();
             Label(new Rect(1080,465,320,27),"БЛИЖАЙШАЯ ПАРА",heading);
             Label(new Rect(1080,500,320,55),next==null?"Пар больше нет. Проверь сроки защит.":Content.Course(next.course).name+"\n"+Content.Date(next.Start)+"–"+Content.Time(next.End),text);
@@ -418,8 +493,9 @@ namespace MiptRpg
                 Label(new Rect(1080,y,320,25),c.name+" · "+Status(p.status),small);
                 Label(new Rect(1080,y+24,320,24),Content.Date(c.Deadline)+"  |  пары "+Model.Attendance(c.id)+"/2 · ДЗ "+p.homework+"/2",muted);
             }
+            }
             Btn(new Rect(1080,796,154,36),"Сохранить [F5]",()=>Save(true),started);
-            Btn(new Rect(1244,796,156,36),"Загрузить [F9]",Load,SaveData.HasSave);
+            Btn(new Rect(1244,796,156,36),"Загрузить [F9]",Load,HasActiveSave);
             Label(new Rect(1080,840,320,24),saveNotice,muted);
             DrawWorldLabels();
             Box(new Rect(18,754,1025,124),Paper);
@@ -490,16 +566,18 @@ namespace MiptRpg
                     Btn(new Rect(650,330,450,55),"Вернуться",()=>Modal=started?(Model.State.phase=="playing"?"pause":"result"):"intro");break;
                 default:DrawPause();break;
             }
-            Label(new Rect(162,727,1114,35),Notice,muted);
+            Label(new Rect(162,727,1114,35),demoMode?"ДЕМО · "+DemoHints[DemoStep]:Notice,muted);
         }
         void DrawIntro()
         {
             Label(new Rect(175,202,1090,235),
-                "Ты первокурсник. Закрой матанализ в среду, разработку на C++ в пятницу и программирование в воскресенье.\n\nДля каждого предмета нужны минимум 2 посещения и 2 домашних задания. Затем — защита в свой день с 09:00 до 18:00. Ответ занимает час.\n\nУчёба тратит силы. Сон, разговоры, футбол и кино помогают восстановиться. Получай опыт, открывай связанные навыки и планируй неделю по расписанию.",text);
-            Label(new Rect(175,462,1090,90),"WASD / стрелки или клик по земле — идти. E — взаимодействие. M — карта локаций, N — расписание, J — предметы, K — дерево навыков, I — рюкзак. Чтение, ходьба и переходы не тратят игровое время.",text);
-            Btn(new Rect(175,584,500,56),"Начать новую неделю",()=>{if(SaveData.HasSave)Open("restart");else NewWeek();},true,true);
-            Btn(new Rect(699,584,500,56),"Продолжить сохранение",Load,SaveData.HasSave);
-            Label(new Rect(175,661,1020,35),"Автосейв хранится на этом компьютере. Игра работает без браузера и подключения к сети.",muted);
+                "Ты первокурсник. Закрой матанализ в среду, разработку на C++ в пятницу и программирование в воскресенье.\n\nДля каждого предмета нужны минимум 2 посещения и 2 домашних задания. Это допуск, но не гарантия балла: нужны знания и навыки. Затем — защита в свой день с 09:00 до 18:00. Ответ занимает час.\n\nУчёба тратит силы. Сон, разговоры, футбол и кино помогают восстановиться. Получай опыт, открывай связанные навыки и планируй неделю по расписанию.",text);
+            Label(new Rect(175,440,1090,82),"WASD / стрелки или клик по земле — идти. E — взаимодействие. M — карта локаций, N — расписание, J — предметы, K — дерево навыков, I — рюкзак. Чтение, ходьба и переходы не тратят игровое время.",text);
+            Btn(new Rect(175,545,1070,54),"Короткое демо · подготовка и зачёт · отдельное сохранение",StartDemo,true,true);
+            Btn(new Rect(175,617,500,54),"Начать новую неделю",()=>{if(SaveData.HasSave)Open("restart");else NewWeek();},true,true);
+            Btn(new Rect(699,617,500,54),"Продолжить сохранение",Load,SaveData.HasSave);
+            Btn(new Rect(1144,682,100,35),"Выход",()=>Application.Quit());
+            Label(new Rect(175,688,950,27),"Автосейв хранится на этом компьютере. Игра работает без браузера и подключения к сети.",muted);
         }
         void DrawMap()
         {
@@ -543,14 +621,14 @@ namespace MiptRpg
                 Label(new Rect(x+17,221,320,33),c.name,heading);
                 Label(new Rect(x+17,263,320,60),c.task,small);
                 Label(new Rect(x+17,322,320,100),"Защита: "+Content.ShortDays[c.day]+" 09:00–18:00\nПосещения: "+Model.Attendance(c.id)+" / 2\nДомашние работы: "+p.homework+" / 2\nЗнания: "+p.knowledge+" / 12",text);
-                Label(new Rect(x+17,430,320,65),Status(p.status)+"\nБалл: "+preview.score+" / "+c.threshold,heading);
+                Label(new Rect(x+17,430,320,65),Status(p.status)+(p.status=="passed"?"\nРезультат сохранён":"\nБалл: "+preview.score+" / "+c.threshold),heading);
                 if(courseMode=="Group")
-                    Btn(new Rect(x+17,518,316,68),"Ботать вместе · "+Model.PreparationMinutes(60)+" мин\n+1 ДЗ, знания и настроение",()=>Do("Group",c.id),p.status=="pending"&&Model.Near("lev")&&Model.State.groupDay!=Model.Day,true);
+                    Btn(new Rect(x+17,518,316,68),"Ботать вместе · "+Model.PreparationMinutes(60)+" мин\n+1 ДЗ, +"+(Model.Has("group")?2:1)+" знания и настроение",()=>Do("Group",c.id),p.status=="pending"&&Model.Near("lev")&&Model.State.groupDay!=Model.Day,true);
                 else
                 {
                     bool here=Model.Near("desk")||Model.Near("asya");
-                    Btn(new Rect(x+17,510,316,46),"Домашняя работа · "+Model.PreparationMinutes(60)+" мин",()=>Do("Homework",c.id),here&&p.status=="pending");
-                    Btn(new Rect(x+17,564,316,46),"Разобрать материал · "+Model.PreparationMinutes(45)+" мин",()=>Do("Study",c.id),here&&p.status=="pending");
+                    Btn(new Rect(x+17,510,316,46),"ДЗ · "+Model.PreparationMinutes(60)+" мин · +"+(Model.Has("practice")?2:1)+" зн.",()=>Do("Homework",c.id),here&&p.status=="pending");
+                    Btn(new Rect(x+17,564,316,46),"Разобрать · "+Model.PreparationMinutes(45)+" мин · +"+(Model.Has("notes")?3:2)+" зн.",()=>Do("Study",c.id),here&&p.status=="pending");
                     Btn(new Rect(x+17,618,316,46),"Защитить · 60 мин",()=>Do("Exam",c.id),Model.Near("professor")&&preview.admission&&preview.window,preview.Passes(c.threshold));
                 }
             }
@@ -614,14 +692,14 @@ namespace MiptRpg
             Label(new Rect(175,190,1080,50),"Выбери действие. Цена показана заранее; ходьба и чтение времени не требуют.",muted);
             int row=0;
             if(canTalk)ActionRow(row++,"Поговорить","Разветвлённый разговор с выбором реплик. Первый полезный совет занимает 10 минут и даёт опыт.",()=>{if(Do("Talk",id))Open("dialogue");});
-            if(id=="asya"||id=="desk")ActionRow(row++,"Выбрать предмет для подготовки","ДЗ: "+Model.PreparationMinutes(60)+" мин, −16 энергии, −10 концентрации, −4 настроения. Материал: "+Model.PreparationMinutes(45)+" мин, −14 / −12 / −3. Время учитывает продуктивность "+Model.Productivity+"%.",()=>{courseMode="";Open("courses");},true,true);
+            if(id=="asya"||id=="desk")ActionRow(row++,"Выбрать предмет для подготовки","ДЗ: "+Model.PreparationMinutes(60)+" мин, −16 энергии, −10 концентрации, −8 настроения. Материал: "+Model.PreparationMinutes(45)+" мин, −14 / −12 / −6. Время учитывает продуктивность "+Model.Productivity+"%.",()=>{courseMode="";Open("courses");},true,true);
             if(id=="lecturer")
             {
                 var next=Model.NextLesson();
                 if(next!=null)
                 {
                     bool now=Model.State.minute>=next.Start-15&&Model.State.minute<=next.Start+15;
-                    ActionRow(row++,"Посетить: "+Content.Course(next.course).name,Content.Date(next.Start)+"–"+Content.Time(next.End)+". +"+Math.Max(1,2*Model.Productivity/100)+" знания, +"+(20*Model.Productivity/100)+" опыта; −12 энергии, −10 концентрации, −3 настроения.",()=>Do("Attend",next.id),now,true);
+                    ActionRow(row++,"Посетить: "+Content.Course(next.course).name,Content.Date(next.Start)+"–"+Content.Time(next.End)+". +"+Math.Max(1,2*Model.Productivity/100)+" знания, +"+(20*Model.Productivity/100)+" опыта; −12 энергии, −10 концентрации, −6 настроения.",()=>Do("Attend",next.id),now,true);
                     int wait=next.Start-Model.State.minute;
                     ActionRow(row++,"Дождаться начала пары",wait>0?"До "+Content.Date(next.Start)+": "+wait+" мин. Пропущенные сроки будут учтены.":"Пара уже доступна для посещения.",()=>Do("Wait","",wait),wait>0&&wait<=1440);
                 }
@@ -636,7 +714,7 @@ namespace MiptRpg
             if(id=="bed")
             {
                 ActionRow(row++,"Отдохнуть час","60 мин; +8 здоровья, +25 энергии, +20 концентрации, +5 настроения. Навык режима добавляет +15 энергии.",()=>Do("Rest"),true,true);
-                ActionRow(row++,Model.Day<6?"Спать до следующего дня":"Закончить неделю",Model.Day<6?"До завтра 08:00. +25 здоровья, +70 энергии, +65 концентрации, +35 настроения. Пропущенные пары и дедлайны будут учтены.":"Подвести итог в воскресенье в 22:00. Незакрытые предметы станут долгами.",()=>Do("Sleep"));
+                ActionRow(row++,Model.Day<6?"Спать до следующего дня":"Закончить неделю",Model.Day<6?"До завтра 08:00. +25 здоровья, +70 энергии, +65 концентрации, +12 настроения. Пропущенные пары и дедлайны будут учтены.":"Подвести итог в воскресенье в 22:00. Незакрытые предметы станут долгами.",()=>Do("Sleep"));
             }
             if(id=="vendor"||id=="vending")
             {
@@ -666,10 +744,10 @@ namespace MiptRpg
         void DrawPause()
         {
             ActionRow(0,"Продолжить","Вернуться к текущей неделе.",Close,true,true);
-            ActionRow(1,"Сохранить","Файл: "+SaveData.PathName,()=>Save(true));
-            ActionRow(2,"Загрузить сохранение","Восстановить позицию, посещения, диалоги, навыки, предметы и сроки.",Load,SaveData.HasSave);
+            ActionRow(1,"Сохранить",demoMode?"Отдельный прогресс короткого демо.":"Файл: "+SaveData.PathName,()=>Save(true));
+            ActionRow(2,"Загрузить сохранение","Восстановить позицию, посещения, диалоги, навыки, предметы и сроки.",Load,HasActiveSave);
             ActionRow(3,"Новая неделя","Откроется подтверждение замены текущего прогресса.",()=>Open("restart"));
-            ActionRow(4,"Выйти из игры","Текущий день сохранится автоматически.",()=>Application.Quit());
+            ActionRow(4,"Главное меню","Прогресс сохранится. Здесь можно начать короткое демо.",MainMenu);
         }
         void DrawResult()
         {
@@ -685,9 +763,9 @@ namespace MiptRpg
         }
         void DrawHelp()
         {
-            string help="Цель — закрыть три предмета до своих дедлайнов. Математика: среда, разработка на C++: пятница, программирование: воскресенье. Защиты доступны в указанный день с 09:00 до 18:00; на ответ нужен час.\n\nНа каждый предмет нужны минимум два посещения и две домашние работы. Посещение засчитывается только через действие у NPC в аудитории. Допуск: за 15 минут до начала и не позже 15 минут после. Самостоятельная работа не заменяет пары.\n\nУчись в боталке и у Аси, раз в день готовься с Лёвой. Читай реплики NPC, открывай ветки навыков за опыт. Кино и футбол — разные способы восстановления. Ноль здоровья, энергии, концентрации или настроения — проигрыш. Минимальный показатель ≤35: продуктивность 75%; ≤15: 50%. Подготовка дольше, пары дают меньше знаний и опыта. При энергии, концентрации или настроении ≤20 каждые 15 мин действия отнимают 1 здоровье (с округлением вверх). Сон и отдых восстанавливают здоровье.\n\nM — карта и переход между отдельными локациями. Клик по земле строит маршрут. WASD / стрелки отменяют маршрут. E — взаимодействие, N — неделя, J — предметы, K — навыки, I — рюкзак, Esc — закрыть окно. Чтение и ходьба не тратят время.\n\nСон в общежитии переводит к следующему дню. Он учитывает пропущенные пары и просроченные задания. Долг по одному предмету позволяет доиграть неделю, но для победы нужно закрыть все три.\n\nF5 — сохранить; F9 — загрузить. Автосейв после действий, при потере фокуса и каждые восемь секунд. Сейвы v3. Сохранение 0.2 переносится автоматически с сохранением прогресса; исходный файл остаётся целым.";
-            scroll=GUI.BeginScrollView(new Rect(175,202,1070,492),scroll,new Rect(0,0,1040,720));
-            Label(new Rect(0,0,1020,710),help,text);GUI.EndScrollView();
+            string help="Цель — закрыть три предмета до своих дедлайнов. Математика: среда, разработка на C++: пятница, программирование: воскресенье. Защиты доступны в указанный день с 09:00 до 18:00; на ответ нужен час.\n\nНа каждый предмет нужны минимум два посещения и две домашние работы. Посещение засчитывается только через действие у NPC в аудитории. Допуск: за 15 минут до начала и не позже 15 минут после. Самостоятельная работа не заменяет пары. Одни обязательные пары и ДЗ дают максимум 18 баллов без навыков; пороги зачётов 22 / 24 / 26. Навыки экономят подготовку, но можно пройти и без них за счёт дополнительных занятий.\n\nУчись в боталке и у Аси, раз в день готовься с Лёвой. Читай реплики NPC, открывай ветки навыков за опыт. Кино и футбол — разные способы восстановления. Ноль здоровья, энергии, концентрации или настроения — проигрыш. Минимальный показатель ≤35: продуктивность 75%; ≤15: 50%. Подготовка дольше, пары дают меньше знаний и опыта. При энергии, концентрации или настроении ≤20 каждые 15 мин действия отнимают 1 здоровье (с округлением вверх). Сон и отдых восстанавливают здоровье.\n\nM — карта и переход между отдельными локациями. Клик по земле строит маршрут. WASD / стрелки отменяют маршрут. E — взаимодействие, N — неделя, J — предметы, K — навыки, I — рюкзак, Esc — закрыть окно. Чтение и ходьба не тратят время.\n\nСон восстанавливает только 12 настроения: общение и досуг эффективнее при учебной усталости. Сон в общежитии переводит к следующему дню. Он учитывает пропущенные пары и просроченные задания. Долг по одному предмету позволяет доиграть неделю, но для победы нужно закрыть все три.\n\nF5 — сохранить; F9 — загрузить. Автосейв после действий, при потере фокуса и каждые восемь секунд. Сейвы v3. Сохранение 0.2 переносится автоматически с сохранением прогресса; исходный файл остаётся целым.";
+            scroll=GUI.BeginScrollView(new Rect(175,202,1070,492),scroll,new Rect(0,0,1040,880));
+            Label(new Rect(0,0,1020,870),help,text);GUI.EndScrollView();
         }
     }
 }

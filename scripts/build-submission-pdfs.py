@@ -21,6 +21,9 @@ from reportlab.platypus import (
 )
 
 ROOT = Path(__file__).resolve().parents[1]
+VERSION = re.search(r'Version="([^"]+)"', (ROOT / "Unity/Assets/Mipt/Scripts/MiptContent.cs").read_text(encoding="utf-8-sig")).group(1)
+RELEASE = "https://github.com/dimapchik/mipt_survive_rpg/releases/tag/v" + VERSION
+SOURCE = "https://github.com/dimapchik/mipt_survive_rpg/blob/v" + VERSION + "/"
 OUT = ROOT / "output" / "pdf"
 OUT.mkdir(parents=True, exist_ok=True)
 INK = colors.HexColor("#203b3a")
@@ -66,7 +69,7 @@ def inline(text):
     def link(match):
         label, target = match.group(1), unescape(match.group(2))
         if not target.startswith(("http://", "https://")):
-            target = "https://github.com/dimapchik/mipt_survive_rpg/blob/main/" + posixpath.normpath("docs/" + target)
+            target = SOURCE + posixpath.normpath("docs/" + target)
         return f'<a href="{escape(target, quote=True)}" color="#355f51">{label}</a>'
     text = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", link, text)
     text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text)
@@ -84,7 +87,7 @@ def page_chrome(canvas, doc):
     canvas.setFont("Body", 7.5)
     canvas.setFillColor(GREEN)
     canvas.drawString(42, HEIGHT - 24, "МФТИ / Учебная неделя - Производственный пайплайн")
-    canvas.drawString(42, 23, "Unity 0.3.0 | Материалы для сдачи | 14.12.2026")
+    canvas.drawString(42, 23, f"Unity {VERSION} | Материалы для сдачи | 14.12.2026")
     canvas.drawRightString(WIDTH - 42, 23, str(doc.page))
     canvas.restoreState()
 
@@ -140,11 +143,11 @@ def md_blocks(text):
 def production():
     text = (ROOT / "docs/production-pipeline.md").read_text(encoding="utf-8-sig")
     sections = re.split(r"(?m)(?=^## \d+\.)", text)
-    cover = [Spacer(1, 35), p("МФТИ / Учебная неделя", "h1"), p("Производственный пайплайн", "h2"), p("Индивидуальный RPG greybox. Unity 0.3.0. Редакция материалов для сдачи, 14 декабря 2026 года."), Spacer(1, 16)]
-    cover += [p("Задача работы", "h3"), p("Перевести идею студенческого выживания в проверяемый прототип и показать путь от него к небольшому релизу: дизайн, разработка, контент, QA и коммуникация."), p("Статус", "h3"), p("Windows-сборка запускается, 27 проверок модели проходят. Независимый плейтест и устную защиту ещё предстоит провести. Техническая проходимость не доказывает интерес игрока."), Spacer(1, 14), p("Содержание", "h3")]
+    cover = [Spacer(1, 35), p("МФТИ / Учебная неделя", "h1"), p("Производственный пайплайн", "h2"), p(f"Индивидуальный RPG greybox. Unity {VERSION}. Редакция материалов для сдачи, 14 декабря 2026 года."), Spacer(1, 16)]
+    cover += [p("Задача работы", "h3"), p("Перевести идею студенческого выживания в проверяемый прототип и показать путь от него к небольшому релизу: дизайн, разработка, контент, QA и коммуникация."), p("Статус", "h3"), p("Windows-сборка запускается, 30 проверок модели проходят. Независимый плейтест и устную защиту ещё предстоит провести. Техническая проходимость не доказывает интерес игрока."), Spacer(1, 14), p("Содержание", "h3")]
     for section in sections[1:]:
         cover.append(p(section.splitlines()[0][3:], "small"))
-    cover += [Spacer(1, 15), p("[Исходное задание](https://docs.google.com/document/d/1JQ2fV9Ww45Z_2gdHnERClicrDWB0IHUpYOWCGilmDjA/edit)", "small"), p("[Репозиторий и комплект сдачи](https://github.com/dimapchik/mipt_survive_rpg)", "small"), p("Источник идеи: [Phystech Life Simulator](https://github.com/dimapchik/phystech_life_simulator).", "small")]
+    cover += [Spacer(1, 15), p("[Исходное задание](https://docs.google.com/document/d/1JQ2fV9Ww45Z_2gdHnERClicrDWB0IHUpYOWCGilmDjA/edit)", "small"), p(f"[Комплект сдачи v{VERSION}]({RELEASE})", "small"), p("Источник идеи: [Phystech Life Simulator](https://github.com/dimapchik/phystech_life_simulator).", "small")]
     for section in sections[1:]:
         cover += [PageBreak()] + md_blocks(section)
     doc = SimpleDocTemplate(str(OUT / "production-pipeline.pdf"), pagesize=A4, rightMargin=42, leftMargin=42, topMargin=49, bottomMargin=42, title="МФТИ - Производственный пайплайн", author="dimapchik")
@@ -178,7 +181,7 @@ def brief():
         item = parser.sections[index]
         return [p(item["title"], "briefhead")] + [p(t, "brief") for t in item["body"]]
     doc = SimpleDocTemplate(str(OUT / "defense-brief.pdf"), pagesize=A4, leftMargin=38, rightMargin=38, topMargin=31, bottomMargin=31, title="МФТИ - Лист защиты A4", author="dimapchik")
-    story = [p("ЛИСТ ЗАЩИТЫ / 0.3.0 / 14.12.2026", "small"), p("МФТИ / Учебная неделя", "h1"), p("RPG о студенческом выживании. Windows x64, Unity, клавиатура и мышь.", "brief")]
+    story = [p(f"ЛИСТ ЗАЩИТЫ / {VERSION} / 14.12.2026", "small"), p("МФТИ / Учебная неделя", "h1"), p("RPG о студенческом выживании. Windows x64, Unity, клавиатура и мышь.", "brief")]
     story += section(0)
     # Pair related source sections for the printable one-page layout.
     for a, b in [(1, 2), (3, 4), (5, 6), (8, 9)]:
@@ -186,7 +189,7 @@ def brief():
         table.setStyle(TableStyle([("VALIGN",(0,0),(-1,-1),"TOP"),("LEFTPADDING",(0,0),(0,0),0),("RIGHTPADDING",(0,0),(0,0),12),("LEFTPADDING",(1,0),(1,0),12),("RIGHTPADDING",(1,0),(1,0),0),("TOPPADDING",(0,0),(-1,-1),0),("BOTTOMPADDING",(0,0),(-1,-1),3)]))
         story.append(table)
     story += section(7)
-    story += [Spacer(1, 6), p("[github.com/dimapchik/mipt_survive_rpg](https://github.com/dimapchik/mipt_survive_rpg)", "small"), p("Короткий сценарий показа и сейв: docs/submission.md. Полная неделя доступна с понедельника.", "small")]
+    story += [Spacer(1, 6), p(f"[Комплект сдачи v{VERSION}]({RELEASE})", "small"), p("Запуск короткого показа: кнопка «Короткое демо» в главном меню. Полная неделя доступна с понедельника.", "small")]
     doc.build(story)
 
 

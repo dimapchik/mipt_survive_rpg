@@ -6,7 +6,12 @@ using UnityEngine;
 
 namespace MiptRpg
 {
-    [Serializable] public sealed class CheckReport { public int passed,failed;public string version=Content.Version;public List<string> checks=new List<string>(); }
+    [Serializable] public sealed class CheckReport { public int passed,failed;public string version=Content.Version;public List<string> checks=new List<string>();public List<BalanceRoute> routes=new List<BalanceRoute>(); }
+    [Serializable] public sealed class BalanceRoute
+    {
+        public string strategy,phase;
+        public int studies,groups,skills,preparationMinutes,recoveryMinutes,health,energy,focus,morale;
+    }
     public static class SelfTests
     {
         public static int LastFailed;
@@ -30,6 +35,57 @@ namespace MiptRpg
             s.attended=Content.Lessons.Where(l=>l.course==id&&l.End<=s.minute).Take(2).Select(l=>l.id).ToList();
             var m=new GameModel(s);At(m,"professor");return m;
         }
+
+        static GameModel BalancedWeek(string strategy)
+        {
+            var m=new GameModel();
+            if(strategy=="academic")Act(m,"Learn","notes");
+            if(strategy=="social")Act(m,"Learn","contact");
+            Action<string> homework=id=>{
+                if(strategy=="social"&&m.State.groupDay!=m.Day){At(m,"lev");Act(m,"Group",id);}
+                else Prepare(m,"Homework",id);
+            };
+            Action leisure=()=>{At(m,"boardgames");Act(m,"BoardGames");};
+            Action<string> prepare=id=>{
+                int threshold=Content.Course(id).threshold;
+                while(m.Progress(id).knowledge*2+m.Progress(id).homework+4<threshold)
+                {
+                    if(m.State.energy<40||m.State.focus<40)Rest(m);
+                    if(m.State.morale<45)leisure();
+                    Prepare(m,"Study",id);
+                }
+                while(m.State.focus<100)Rest(m);
+            };
+            Attend(m,"m1");Attend(m,"p1");Attend(m,"c1");
+            if(strategy=="academic")Act(m,"Learn","practice");
+            if(strategy=="social")Act(m,"Learn","group");
+            homework("math");Rest(m);homework("math");leisure();Sleep(m);
+            Attend(m,"m2");Attend(m,"p2");Attend(m,"c2");
+            homework("cpp");homework("cpp");Rest(m);leisure();Sleep(m);
+            prepare("math");Exam(m,"math");Assert(m.Progress("math").status=="passed","Wednesday math");
+            homework("code");homework("code");Rest(m);leisure();
+            m=new GameModel(SaveData.Decode(SaveData.Encode(m.State)));Sleep(m);
+            prepare("cpp");Sleep(m);Exam(m,"cpp");Assert(m.Progress("cpp").status=="passed","Friday C++");
+            Sleep(m);prepare("code");Sleep(m);Exam(m,"code");
+            Assert(m.State.phase=="won"&&m.Day==6,"Sunday victory: "+strategy);
+            SaveData.Validate(SaveData.Decode(SaveData.Encode(m.State)));
+            return m;
+        }
+        static BalanceRoute Summarize(string strategy,GameModel m)
+        {
+            var result=new BalanceRoute {strategy=strategy,phase=m.State.phase,skills=m.State.skills.Count,
+                studies=m.State.events.Count(e=>e.kind=="Study"),groups=m.State.events.Count(e=>e.kind=="Group"),
+                health=m.State.health,energy=m.State.energy,focus=m.State.focus,morale=m.State.morale};
+            int previous=480;
+            foreach(var e in m.State.events)
+            {
+                if(new[]{"Homework","Study","Group"}.Contains(e.kind))result.preparationMinutes+=e.minute-previous;
+                if(new[]{"Rest","BoardGames","Football","Film","Chat","Console"}.Contains(e.kind))result.recoveryMinutes+=e.minute-previous;
+                previous=e.minute;
+            }
+            return result;
+        }
+
         public static string Run()
         {
             var report=new CheckReport();
@@ -157,23 +213,47 @@ namespace MiptRpg
                 Act(m,"Learn","routine");Assert(calls==1,"command event");
                 m.Replace(GameState.New());Assert(calls==2,"load event");
             });
-            check("Complete seven-day route closes all three subjects and survives reload",()=>{
-                var m=new GameModel();
-                Attend(m,"m1");Attend(m,"p1");Attend(m,"c1");
-                Prepare(m,"Homework","math");Rest(m);Prepare(m,"Homework","math");Sleep(m);
-                Attend(m,"m2");Attend(m,"p2");Attend(m,"c2");
-                Prepare(m,"Homework","cpp");Prepare(m,"Homework","cpp");Rest(m);Sleep(m);
-                Exam(m,"math");Assert(m.Progress("math").status=="passed","math on Wednesday");
-                Prepare(m,"Study","cpp");
-                Prepare(m,"Homework","code");Prepare(m,"Homework","code");Prepare(m,"Study","code");
-                At(m,"cinema");Act(m,"Film");
-                m=new GameModel(SaveData.Decode(SaveData.Encode(m.State)));Sleep(m);
-                At(m,"football");Act(m,"Football");Sleep(m);
-                Exam(m,"cpp");Assert(m.Progress("cpp").status=="passed","C++ on Friday");
-                Sleep(m);Sleep(m);
-                Exam(m,"code");
-                Assert(m.Day==6&&m.State.phase=="won"&&m.State.courses.All(p=>p.status=="passed"),"Sunday victory");
-                SaveData.Validate(SaveData.Decode(SaveData.Encode(m.State)));
+            check("Three distinct weekly routes win, and academic skills save preparation",()=>{
+                foreach(string strategy in new[]{"unskilled","academic","social"})
+                    report.routes.Add(Summarize(strategy,BalancedWeek(strategy)));
+                var plain=report.routes.First(r=>r.strategy=="unskilled");
+                var academic=report.routes.First(r=>r.strategy=="academic");
+                var social=report.routes.First(r=>r.strategy=="social");
+                Assert(plain.skills==0&&plain.studies>0,"winning without skills remains possible through extra preparation");
+                Assert(academic.studies<plain.studies&&academic.preparationMinutes<plain.preparationMinutes,"skills must save actual actions and time");
+                Assert(social.groups>=3&&social.preparationMinutes<plain.preparationMinutes,"social route has distinct preparation");
+            });
+            check("Bare attendance and homework are insufficient even at maximum focus",()=>{
+                foreach(var c in Content.Courses)
+                {
+                    var m=Ready(c.id);m.Progress(c.id).knowledge=6;m.State.focus=100;
+                    Assert(m.Preview(c.id).admission&&m.Preview(c.id).score==18,"minimum admission score");
+                    Act(m,"Exam",c.id);
+                    Assert(m.Progress(c.id).status=="pending"&&m.Progress(c.id).attempts==1,"additional preparation required");
+                }
+            });
+            check("Demo skill changes the same preparation from failure to a passing grade",()=>{
+                var seed=DemoScenario.Create();
+                Assert(seed.minute==3360&&seed.location=="study"&&seed.skills.Count==0,"legal Wednesday demo");
+                foreach(bool skilled in new[]{false,true})
+                {
+                    var m=new GameModel(SaveData.Decode(SaveData.Encode(seed)));
+                    int before=m.Progress("math").knowledge;
+                    if(skilled)Act(m,"Learn","notes");
+                    Prepare(m,"Study","math");Assert(m.Progress("math").knowledge-before==(skilled?3:2),"observable skill effect");
+                    Prepare(m,"Homework","math");Act(m,"UseApple");At(m,"professor");
+                    Act(m,"Talk","professor");Act(m,"Reply","",1);Act(m,"CloseTalk");
+                    var preview=m.Preview("math");Assert(preview.score==(skilled?23:21),"matched actions compare skill effect");
+                    Act(m,"Exam","math");
+                    Assert((m.Progress("math").status=="passed")==skilled,"skill affects this route, alternatives remain available");
+                    var loaded=SaveData.Decode(SaveData.Encode(m.State));Assert(loaded.courses.First(p=>p.id=="math").status==m.Progress("math").status,"demo result survives reload");
+                }
+                Assert(SaveData.DemoPath!=SaveData.PathName&&SaveData.DemoPath!=SaveData.LegacyPath,"separate demo save path");
+            });
+            check("Sleep restores less mood than social and leisure activities",()=>{
+                var m=new GameModel();m.State.morale=30;Sleep(m);Assert(m.State.morale==42,"sleep mood +12");
+                At(m,"boardgames");Act(m,"BoardGames");Assert(m.State.morale==62,"board games mood +20");
+                At(m,"danya");Act(m,"Chat","danya");Assert(m.State.morale==87,"conversation mood +25");
             });
             check("Locations isolate interactions, allow round trips and preserve saves",()=>{
                 var m=new GameModel();
