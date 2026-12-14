@@ -54,7 +54,7 @@ try {
         $writer.WriteLine('Распакуйте весь архив и запустите MIPTSurviveRPG.exe. Папки Data, MonoBleedingEdge и DLL должны оставаться рядом.')
         $writer.WriteLine('Unity, браузер и интернет не нужны. Управление: docs/build-readme.md. Выберите «Короткое демо» в главном меню. Сценарий: docs/submission.md.')
         $writer.WriteLine('Сайд-квесты: поговорите с Асей, Лизой, Сашей или Соней и спросите о поручении. Q — журнал заданий. Правила и перенос сохранений: docs/side-quests.md.')
-        $writer.WriteLine("PDF в output/pdf относятся к зафиксированному комплекту сдачи $submissionVersion. Изменения текущей игры описаны в README и docs/side-quests.md.")
+        $writer.WriteLine("PDF в output/pdf относятся к зафиксированному комплекту сдачи $submissionVersion. Изменения текущей игры описаны в docs/side-quests.md.")
         $writer.WriteLine("Исходники этой сборки: https://github.com/dimapchik/mipt_survive_rpg/tree/$($sourceCommit.Trim())")
         $writer.WriteLine("Комплект сдачи: https://github.com/dimapchik/mipt_survive_rpg/releases/tag/v$submissionVersion")
     } finally { $writer.Dispose() }
