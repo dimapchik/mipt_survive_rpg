@@ -1,6 +1,6 @@
-# Windows-сборка 0.4.0
+# Windows-сборка: разработка 0.5.0 и комплект сдачи 0.4.0
 
-## Игроку
+## Опубликованный комплект 0.4.0
 
 Скачайте [комплект сдачи 0.4.0](https://github.com/dimapchik/mipt_survive_rpg/releases/download/v0.4.0/mipt-survive-rpg-submission-0.4.0.zip). Распакуйте весь архив, откройте папку игры и запустите **MIPTSurviveRPG.exe**. Unity и браузер не требуются; подключение к сети не используется. Не отделяйте EXE от Data, MonoBleedingEdge и DLL. Файлы «Source code» на GitHub предназначены для разработки.
 
@@ -14,12 +14,15 @@ WASD/стрелки или клик по земле — идти; E — взаи
 
 Сохранение находится в %USERPROFILE%/AppData/LocalLow/dimapchik/MIPT Survive RPG/week-v3.json. Предыдущая запись — week-v3.json.bak. Если v3 отсутствует, загрузка автоматически переносит week-v2.json от 0.2; старый файл сохраняется. Для отдельного тестового профиля можно запустить EXE с --save-directory PATH. Игра проверяет данные; резервную копию при необходимости можно вручную скопировать на место основного файла при закрытой игре.
 
-## Разработчику
+## Разработчику — версия 0.5.0
+
+Текущий проект добавляет [задания от NPC](side-quests.md), журнал Q и сейвы v4 с переносом v2/v3. Новый билд отличается от опубликованного комплекта 0.4.0 выше. Версия player выставляется из Content.Version перед любой сборкой.
+
 
 1. Установите Unity 6000.7.0f1 и Windows Build Support (Mono). Для первого импорта нужны сеть и Git: версии MCP-пакетов зафиксированы в manifest/packages-lock.
 2. Откройте папку Unity как проект. Дождитесь импорта и компиляции.
 3. Меню MIPT → Create or open weekly campus. Оно сохраняет сцену и ссылку на материал URP, необходимую конечной сборке.
-4. MIPT → Run model checks: должно быть passed 30, failed 0. MIPT → Export submission checks обновляет docs/native-model-checks.json и демонстрационный fixture из обычных команд модели.
+4. MIPT → Run model checks: должно быть passed 39, failed 0. MIPT → Export submission checks обновляет docs/native-model-checks.json и демонстрационный fixture из обычных команд модели.
 5. MIPT → Build Windows prototype. По умолчанию результат в builds/windows рядом с Unity-проектом. Переменная MIPT_BUILD_DIR позволяет выбрать другой диск.
 6. Упакуйте из корня репозитория:
 
@@ -56,6 +59,6 @@ Library не хранится в Git. На машине разработки к�
 
 ## Обновление PDF
 
-Тексты плана хранятся в docs/production-pipeline.md, листа защиты — в docs/defense-brief.html. Генератор scripts/build-submission-pdfs.py создаёт PDF в output/pdf/; нужны Python 3, reportlab и шрифты Arial (на Windows доступны в системной папке Fonts). Версию и адреса закреплённого релиза генератор берёт из Content.Version. После изменения текста повторите генерацию и визуально проверьте все страницы. Промежуточные изображения не входят в Git.
+Тексты плана хранятся в docs/production-pipeline.md, листа защиты — в docs/defense-brief.html. Генератор scripts/build-submission-pdfs.py создаёт PDF в output/pdf/; нужны Python 3, reportlab и шрифты Arial (на Windows доступны в системной папке Fonts). Версию и адреса закреплённого комплекта генератор берёт из docs/submission-version.txt (сейчас 0.4.0). Версия игры Content.Version обновляется отдельно; проверка документации сверяет текущие тесты и демо с кодом, а PDF — с закреплённым комплектом. После изменения текста повторите генерацию и визуально проверьте все страницы. Промежуточные изображения не входят в Git.
 
 Проверка всех экранов: `MIPTSurviveRPG.exe --tour-check --tour-output PATH`. Запускается в видимом графическом окне, сохраняет снимки локаций и состояний UI и отчёт tour-checks.txt; пользовательский сейв не записывается. Проверка не заменяет независимый плейтест.

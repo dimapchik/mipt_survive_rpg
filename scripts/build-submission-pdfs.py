@@ -21,7 +21,7 @@ from reportlab.platypus import (
 )
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = re.search(r'Version="([^"]+)"', (ROOT / "Unity/Assets/Mipt/Scripts/MiptContent.cs").read_text(encoding="utf-8-sig")).group(1)
+VERSION = (ROOT / "docs/submission-version.txt").read_text().strip()
 RELEASE = "https://github.com/dimapchik/mipt_survive_rpg/releases/tag/v" + VERSION
 SOURCE = "https://github.com/dimapchik/mipt_survive_rpg/blob/v" + VERSION + "/"
 OUT = ROOT / "output" / "pdf"

@@ -334,7 +334,7 @@ namespace MiptRpg
                 using(var hash=System.Security.Cryptography.SHA256.Create())digest=BitConverter.ToString(hash.ComputeHash(System.Text.Encoding.UTF8.GetBytes(state))).Replace("-","");
                 var json=JsonUtility.ToJson(new SaveEnvelope {version=2,state=state,digest=digest});
                 var migrated=SaveData.Decode(json);
-                Assert(migrated.version==3&&migrated.health==100&&migrated.location=="study","migration defaults");
+                Assert(migrated.version==4&&migrated.health==100&&migrated.location=="study","migration defaults");
                 Assert(migrated.courses.First(p=>p.id=="cpp").homework==1&&migrated.attended.Contains("m1"),"progress preserved");
                 Assert(migrated.minute==m.State.minute&&migrated.xp==m.State.xp,"clock and XP preserved");
             });
@@ -347,6 +347,120 @@ namespace MiptRpg
                     Act(m,"Exam","math");
                     Assert(m.Progress("math").status=="pending"&&m.Progress("math").attempts==1,"failed attempt with good grades");
                 }
+            });
+
+            check("Side quest content has unique NPC owners and valid objectives",()=>{
+                Assert(Content.Quests.Length==4&&Content.Quests.Select(q=>q.id).Distinct().Count()==4,"four unique quests");
+                Assert(Content.Quests.Select(q=>q.npc).Distinct().Count()==4,"different owners");
+                foreach(var q in Content.Quests)
+                {
+                    Assert(Content.Place(q.npc)!=null&&Content.Dialogue(q.npc+".root")!=null,"owner dialogue");
+                    Assert(q.xp>0&&q.money>0&&(q.goals.Length>0||q.apples>0),"reward and objectives");
+                    Assert(q.goals.All(g=>new[]{"Study","Film","Chat","Football"}.Contains(g.command)&&g.count>0),"supported goals");
+                }
+            });
+            check("Quests require an in-person owner conversation and reject duplicate acceptance atomically",()=>{
+                var m=new GameModel();
+                foreach(string id in new[]{"film_club","unknown"})
+                    Assert(!m.Execute(new GameCommand("AcceptQuest",id)).ok,"cannot accept remotely");
+                At(m,"liza");Assert(!m.Execute(new GameCommand("AcceptQuest","film_club")).ok,"must talk first");
+                Act(m,"Talk","liza");Assert(!m.Execute(new GameCommand("AcceptQuest","apple_for_games")).ok,"wrong owner");
+                Act(m,"AcceptQuest","film_club");string before=JsonUtility.ToJson(m.State);
+                Assert(!m.Execute(new GameCommand("AcceptQuest","film_club")).ok,"duplicate blocked");
+                Assert(JsonUtility.ToJson(m.State)==before,"failed acceptance is atomic");
+                Act(m,"Travel","study");Assert(!m.Execute(new GameCommand("ClaimQuest","film_club")).ok,"remote claim blocked");
+            });
+            check("Study quest counts only successful work after acceptance and survives event pruning",()=>{
+                var m=new GameModel();Prepare(m,"Study","math");
+                At(m,"asya");Act(m,"Talk","asya");Act(m,"AcceptQuest","study_help");
+                Assert(m.QuestProgress("study_help").counts[0]==0,"no retroactive credit");
+                At(m,"cinema");Act(m,"Film");Assert(m.QuestProgress("study_help").counts[0]==0,"unrelated action");
+                At(m,"desk");Assert(!m.Execute(new GameCommand("Study","unknown")).ok,"failed action");
+                Prepare(m,"Study","math");Assert(m.QuestProgress("study_help").counts[0]==1,"first goal");
+                m=new GameModel(SaveData.Decode(SaveData.Encode(m.State)));
+                Prepare(m,"Study","cpp");Assert(m.QuestReady("study_help"),"any pending subject counts");
+                for(int i=0;i<305;i++)Act(m,"CloseTalk");
+                Assert(m.State.events.Count==300&&m.QuestReady("study_help"),"progress independent of event history");
+            });
+            check("Football quest tracks both objectives independently after acceptance",()=>{
+                var m=new GameModel();At(m,"football");Act(m,"Football");
+                At(m,"sasha");Act(m,"Talk","sasha");Act(m,"AcceptQuest","friendly_match");
+                At(m,"timur");Act(m,"Talk","timur");Assert(!m.QuestReady("friendly_match"),"opening dialogue is not a forty-minute chat");
+                Act(m,"Chat","timur");Assert(m.QuestProgress("friendly_match").counts.SequenceEqual(new[]{1,0}),"one objective");
+                m=new GameModel(SaveData.Decode(SaveData.Encode(m.State)));
+                At(m,"football");Act(m,"Football");Assert(m.QuestReady("friendly_match"),"both objectives");
+                Act(m,"Football");Assert(m.QuestProgress("friendly_match").counts[1]==1,"counter capped");
+            });
+            check("Delivery consumes one owned item only at turn-in and cannot reuse a consumed apple",()=>{
+                var m=new GameModel();At(m,"apple");Act(m,"Pickup","apple");
+                At(m,"sonya");Act(m,"Talk","sonya");Act(m,"AcceptQuest","apple_for_games");
+                Assert(m.QuestReady("apple_for_games")&&m.State.apple==1,"owned item accepted, not consumed on acceptance");
+                Act(m,"UseApple");string before=JsonUtility.ToJson(m.State);
+                Assert(!m.QuestReady("apple_for_games")&&!m.Execute(new GameCommand("ClaimQuest","apple_for_games")).ok,"consumed item unavailable");
+                Assert(JsonUtility.ToJson(m.State)==before,"failed delivery atomic");
+                At(m,"vendor");Act(m,"Buy","apple");At(m,"sonya");Act(m,"Talk","sonya");
+                int money=m.State.money,xp=m.State.xp;Act(m,"ClaimQuest","apple_for_games");
+                Assert(m.State.apple==0&&m.State.money==money+35&&m.State.xp==xp+20,"one item and exact reward");
+                SaveData.Validate(SaveData.Decode(SaveData.Encode(m.State)));
+            });
+            check("All four quests can be completed and rewards stay claimed after saving",()=>{
+                foreach(var q in Content.Quests)
+                {
+                    var m=new GameModel();At(m,q.npc);Act(m,"Talk",q.npc);Act(m,"AcceptQuest",q.id);
+                    foreach(var goal in q.goals)
+                    for(int i=0;i<goal.count;i++)
+                    {
+                        string place=goal.command=="Study"?"desk":goal.command=="Film"?"cinema":goal.command=="Chat"?"timur":"football";
+                        At(m,place);Act(m,goal.command,goal.command=="Study"?"math":goal.id);
+                    }
+                    if(q.apples>0){At(m,"apple");Act(m,"Pickup","apple");}
+                    At(m,q.npc);Act(m,"Talk",q.npc);
+                    int money=m.State.money,xp=m.State.xp;Act(m,"ClaimQuest",q.id);
+                    Assert(m.State.money==money+q.money&&m.State.xp==xp+q.xp,"exact reward "+q.id);
+                    m=new GameModel(SaveData.Decode(SaveData.Encode(m.State)));
+                    string before=JsonUtility.ToJson(m.State);
+                    Assert(m.QuestProgress(q.id).claimed&&!m.Execute(new GameCommand("ClaimQuest",q.id)).ok,"no reward farming "+q.id);
+                    Assert(!m.Execute(new GameCommand("AcceptQuest",q.id)).ok&&JsonUtility.ToJson(m.State)==before,"cannot restart quest");
+                }
+            });
+            check("Old v3 saves migrate to v4 without quests or losing existing progress",()=>{
+                var m=new GameModel();Attend(m,"m1");Prepare(m,"Homework","cpp");
+                m.State.version=3;
+                string state=JsonUtility.ToJson(m.State).Replace("\"quests\":[],",""),digest;
+                Assert(!state.Contains("\"quests\""),"legacy fixture has no quest field");
+                using(var hash=System.Security.Cryptography.SHA256.Create())digest=BitConverter.ToString(hash.ComputeHash(System.Text.Encoding.UTF8.GetBytes(state))).Replace("-","");
+                var migrated=SaveData.Decode(JsonUtility.ToJson(new SaveEnvelope {version=3,state=state,digest=digest}));
+                Assert(migrated.version==4&&migrated.quests.Count==0,"new save defaults");
+                Assert(migrated.minute==m.State.minute&&migrated.xp==m.State.xp&&migrated.attended.Contains("m1"),"week preserved");
+                Assert(migrated.courses.First(p=>p.id=="cpp").homework==1,"homework preserved");
+            });
+            check("Malformed quest states are rejected without replacing the current game",()=>{
+                var m=new GameModel();At(m,"asya");Act(m,"Talk","asya");Act(m,"AcceptQuest","study_help");
+                var corruptions=new Action<GameState>[] {
+                    s=>s.quests=null,
+                    s=>s.quests.Add(s.quests[0]),
+                    s=>s.quests[0].id="unknown",
+                    s=>s.quests[0].counts.Clear(),
+                    s=>s.quests[0].counts[0]=-1,
+                    s=>s.quests[0].counts[0]=3,
+                    s=>s.quests[0].acceptedMinute=s.minute+1,
+                    s=>{s.quests[0].claimed=true;s.quests[0].claimedMinute=s.minute;},
+                    s=>s.quests[0].claimedMinute=s.minute
+                };
+                foreach(var corrupt in corruptions)
+                {
+                    var bad=SaveData.Decode(SaveData.Encode(m.State));corrupt(bad);
+                    string before=JsonUtility.ToJson(m.State);bool rejected=false;
+                    try{m.Replace(bad);}catch(InvalidDataException){rejected=true;}
+                    Assert(rejected&&JsonUtility.ToJson(m.State)==before,"invalid quest rejected atomically");
+                }
+            });
+            check("Terminal states block quest rewards even when goals are ready",()=>{
+                var m=new GameModel();At(m,"sonya");Act(m,"Talk","sonya");Act(m,"AcceptQuest","apple_for_games");
+                At(m,"apple");Act(m,"Pickup","apple");m.State.energy=1;Prepare(m,"Study","math");
+                Assert(m.State.phase=="lost","terminal setup");
+                int xp=m.State.xp,money=m.State.money;
+                Assert(!m.Execute(new GameCommand("ClaimQuest","apple_for_games")).ok&&m.State.xp==xp&&m.State.money==money,"no rescue after loss");
             });
             LastFailed=report.failed;return JsonUtility.ToJson(report,true);
         }

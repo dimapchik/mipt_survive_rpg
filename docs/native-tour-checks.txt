@@ -19,6 +19,12 @@ PASS New C++ dialogue branch
 PASS Low productivity prices
 PASS Actual homework time
 PASS Health loss opens terminal screen
+PASS NPC grants a side quest in dialogue
+PASS Quest journal tracks a completed objective
+PASS NPC delivers the quest reward once
+PASS Completed side quest survives reload without duplicate reward
+PASS Journal lists all accepted and completed quests
+PASS Delivery consumes an item in the rendered game
 PASS Demo starts from legal Wednesday state
 PASS Demo shows actual note-taking benefit
 PASS Demo exam passes through ordinary commands

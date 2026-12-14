@@ -13,15 +13,21 @@ namespace MiptRpg
         public string id, status="pending";
         public int knowledge, homework, attempts;
     }
+    [Serializable] public sealed class QuestProgress
+    {
+        public string id; public int acceptedMinute,claimedMinute=-1; public bool claimed;
+        public List<int> counts=new List<int>();
+    }
     [Serializable] public sealed class GameEvent { public string kind,id; public int minute; }
     [Serializable] public sealed class GameState
     {
-        public int version=3, minute=480, health=100, energy=85, focus=75, morale=75, money=120, xp, level=1, skillPoints=1;
+        public int version=4, minute=480, health=100, energy=85, focus=75, morale=75, money=120, xp, level=1, skillPoints=1;
         public float x=0,z=-6;
         public string location="dorm";
         public string phase="playing", result="", dialogueNpc="", dialogueNode="";
         public int apple,coffee,notes,groupDay=-1;
         public List<string> attended=new List<string>(),missed=new List<string>(),skills=new List<string>(),flags=new List<string>(),collected=new List<string>(),journal=new List<string>();
+        public List<QuestProgress> quests=new List<QuestProgress>();
         public List<GameEvent> events=new List<GameEvent>();
         public List<CourseProgress> courses=new List<CourseProgress>();
         public static GameState New()
@@ -54,6 +60,29 @@ namespace MiptRpg
         public GameModel(GameState state=null) { State=state??GameState.New(); }
         public int Day {get {return Math.Min(6,State.minute/1440);}}
         public CourseProgress Progress(string id) {return State.courses.FirstOrDefault(c=>c.id==id);}
+        public QuestProgress QuestProgress(string id) {return State.quests.FirstOrDefault(p=>p.id==id);}
+        public bool QuestReady(string id)
+        {
+            var q=Content.Quest(id);var p=QuestProgress(id);
+            return q!=null&&p!=null&&!p.claimed&&State.apple>=q.apples&&q.goals.Select((g,i)=>p.counts[i]>=g.count).All(v=>v);
+        }
+        public bool QuestAvailable(string id)
+        {
+            return Content.Quest(id)!=null&&QuestProgress(id)==null&&State.phase=="playing"
+                &&(id!="study_help"||State.courses.Any(p=>p.status=="pending"));
+        }
+        void TrackQuests(GameCommand cmd)
+        {
+            foreach(var p in State.quests.Where(p=>!p.claimed))
+            {
+                var q=Content.Quest(p.id);
+                for(int i=0;i<q.goals.Length;i++)
+                {
+                    var g=q.goals[i];
+                    if(cmd.type==g.command&&(g.id==""||g.id==cmd.id))p.counts[i]=Math.Min(g.count,p.counts[i]+1);
+                }
+            }
+        }
         public bool Has(string skill) {return State.skills.Contains(skill);}
         public int Attendance(string course) {return Content.Lessons.Count(l=>l.course==course&&State.attended.Contains(l.id));}
         public int InventoryCount {get {return State.apple+State.coffee+State.notes;}}
@@ -93,6 +122,9 @@ namespace MiptRpg
             var candidate=new GameModel(JsonUtility.FromJson<GameState>(JsonUtility.ToJson(State)));
             var result=candidate.Apply(command);
             if(!result.ok) return result;
+            candidate.TrackQuests(command);
+            var ready=candidate.State.quests.Where(p=>!p.claimed&&candidate.QuestReady(p.id)&&!QuestReady(p.id)).ToArray();
+            if(ready.Length>0)result.message+=" Можно сдать: "+string.Join(", ",ready.Select(p=>Content.Quest(p.id).title))+". Вернись к заказчику.";
             candidate.Log(result.message);
             candidate.CheckEnd();
             candidate.State.events.Add(new GameEvent {kind=command.type,id=command.id,minute=candidate.State.minute});
@@ -180,6 +212,24 @@ namespace MiptRpg
                 }
                 s.dialogueNode=reply.next;if(reply.next=="")s.dialogueNpc="";
                 return Yes(reply.reward!=""?"Полезный разговор. Повторный совет не даёт повторную награду.":"Разговор: "+reply.text);
+            }
+            if(cmd.type=="AcceptQuest"||cmd.type=="ClaimQuest")
+            {
+                var q=Content.Quest(cmd.id);
+                if(q==null||s.dialogueNpc!=q.npc||s.dialogueNode==""||!Near(q.npc))
+                    return No("Задание можно взять или сдать только в разговоре с его заказчиком.");
+                var p=QuestProgress(q.id);
+                if(cmd.type=="AcceptQuest")
+                {
+                    if(!QuestAvailable(q.id))return No("Задание уже взято или сейчас недоступно.");
+                    s.quests.Add(new QuestProgress {id=q.id,acceptedMinute=s.minute,counts=q.goals.Select(g=>0).ToList()});
+                    return Yes("Получено задание: "+q.title+". Цели и награда — в журнале [Q].");
+                }
+                if(p==null||p.claimed)return No("Задание не взято или награда уже получена.");
+                if(!QuestReady(q.id))return No("Сначала выполни цели задания. Предмет для передачи должен оставаться в рюкзаке.");
+                s.apple-=q.apples;p.claimed=true;p.claimedMinute=s.minute;
+                s.money+=q.money;Xp(q.xp);
+                return Yes(q.thanks+" +"+q.xp+" опыта, +"+q.money+" ₽.");
             }
             if(cmd.type=="CloseTalk") {s.dialogueNpc="";s.dialogueNode="";return Yes("Разговор завершён.");}
             if(cmd.type=="Learn")
@@ -350,7 +400,7 @@ namespace MiptRpg
         }
     }
 
-    [Serializable] public sealed class SaveEnvelope { public int version=3;public string state,digest; }
+    [Serializable] public sealed class SaveEnvelope { public int version=4;public string state,digest; }
     public static class SaveData
     {
         public static string DirectoryPath
@@ -360,10 +410,11 @@ namespace MiptRpg
                 return index>=0&&index+1<args.Length?Path.GetFullPath(args[index+1]):Application.persistentDataPath;
             }
         }
-        public static string PathName {get {return Path.Combine(DirectoryPath,"week-v3.json");}}
+        public static string PathName {get {return Path.Combine(DirectoryPath,"week-v4.json");}}
+        public static string V3Path {get {return Path.Combine(DirectoryPath,"week-v3.json");}}
         public static string LegacyPath {get {return Path.Combine(DirectoryPath,"week-v2.json");}}
-        public static string DemoPath {get {return Path.Combine(DirectoryPath,"demo-v3.json");}}
-        public static bool HasSave {get {return File.Exists(PathName)||File.Exists(LegacyPath);}}
+        public static string DemoPath {get {return Path.Combine(DirectoryPath,"demo-v4.json");}}
+        public static bool HasSave {get {return File.Exists(PathName)||File.Exists(V3Path)||File.Exists(LegacyPath);}}
         static string Hash(string value)
         { using(var sha=SHA256.Create()) return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(value))).Replace("-",""); }
         public static string Encode(GameState state)
@@ -375,7 +426,7 @@ namespace MiptRpg
         {
             if(string.IsNullOrEmpty(json)||json.Length>250000)throw new InvalidDataException("Сохранение пустое или слишком большое.");
             var wrapper=JsonUtility.FromJson<SaveEnvelope>(json);
-            if(wrapper==null||(wrapper.version!=2&&wrapper.version!=3)||string.IsNullOrEmpty(wrapper.state)||wrapper.digest!=Hash(wrapper.state))
+            if(wrapper==null||(wrapper.version!=2&&wrapper.version!=3&&wrapper.version!=4)||string.IsNullOrEmpty(wrapper.state)||wrapper.digest!=Hash(wrapper.state))
                 throw new InvalidDataException("Сохранение повреждено или имеет другую версию.");
             var state=JsonUtility.FromJson<GameState>(wrapper.state);
             if(state==null||state.version!=wrapper.version)throw new InvalidDataException("Версии состояния и оболочки не совпадают.");
@@ -389,6 +440,7 @@ namespace MiptRpg
                 if(state.dialogueNpc!=""&&Content.Place(state.dialogueNpc)!=null)state.location=Content.Place(state.dialogueNpc).location;
                 state.x=0;state.z=-6;state.dialogueNpc="";state.dialogueNode="";
             }
+            if(state.version==3){state.version=4;state.quests=new List<QuestProgress>();}
             Validate(state);return state;
         }
         public static void Write(GameState state,string path=null)
@@ -397,11 +449,11 @@ namespace MiptRpg
             File.WriteAllText(path+".tmp",Encode(state),new UTF8Encoding(false));
             if(File.Exists(path))File.Replace(path+".tmp",path,path+".bak");else File.Move(path+".tmp",path);
         }
-        public static GameState Read(string path=null) {return Decode(File.ReadAllText(path??(File.Exists(PathName)?PathName:LegacyPath),Encoding.UTF8));}
+        public static GameState Read(string path=null) {return Decode(File.ReadAllText(path??(File.Exists(PathName)?PathName:File.Exists(V3Path)?V3Path:LegacyPath),Encoding.UTF8));}
         public static void Validate(GameState s)
         {
             Action<bool> require=ok=>{if(!ok)throw new InvalidDataException("Недопустимое состояние сохранения.");};
-            require(s!=null&&s.version==3);
+            require(s!=null&&s.version==4);
             require(new[]{"playing","won","lost"}.Contains(s.phase)&&s.minute>=480&&s.minute<=Content.EndOfWeek);
             require(!float.IsNaN(s.x)&&!float.IsNaN(s.z)&&Math.Abs(s.x)<=15&&Math.Abs(s.z)<=9&&Content.Location(s.location)!=null);
             foreach(int n in new[]{s.health,s.energy,s.focus,s.morale})require(n>=0&&n<=100);
@@ -431,6 +483,16 @@ namespace MiptRpg
             require(s.flags.Distinct().Count()==s.flags.Count&&s.flags.All(rewards.Contains));
             require(s.journal.Count<=30&&s.journal.All(t=>t!=null&&t.Length<=1000));
             require(s.events.Count<=300&&s.events.All(e=>e!=null&&e.kind!=null&&e.kind.Length<=80&&e.id!=null&&e.id.Length<=80&&e.minute>=480&&e.minute<=s.minute));
+            require(s.quests!=null&&s.quests.Count<=Content.Quests.Length&&s.quests.All(p=>p!=null));
+            require(s.quests.Select(p=>p.id).Distinct().Count()==s.quests.Count);
+            foreach(var p in s.quests)
+            {
+                var q=Content.Quest(p.id);require(q!=null&&p.counts!=null);
+                require(p.acceptedMinute>=480&&p.acceptedMinute<=s.minute&&p.counts.Count==q.goals.Length);
+                for(int i=0;i<q.goals.Length;i++)require(p.counts[i]>=0&&p.counts[i]<=q.goals[i].count);
+                if(p.claimed)require(p.claimedMinute>=p.acceptedMinute&&p.claimedMinute<=s.minute&&q.goals.Select((g,i)=>p.counts[i]==g.count).All(v=>v));
+                else require(p.claimedMinute==-1);
+            }
             require(s.result!=null&&s.result.Length<=1000);
             require(s.dialogueNpc!=null&&s.dialogueNode!=null);
             require((s.dialogueNpc==""&&s.dialogueNode=="")||(Content.Dialogue(s.dialogueNode)!=null&&Content.Dialogue(s.dialogueNode).npc==s.dialogueNpc));

@@ -10,7 +10,9 @@ from pypdf import PdfReader
 ROOT = Path(__file__).resolve().parents[1]
 errors = []
 checked = 0
-version = re.search(r'Version="([^"]+)"', (ROOT / "Unity/Assets/Mipt/Scripts/MiptContent.cs").read_text(encoding="utf-8-sig")).group(1)
+version = (ROOT / "docs/submission-version.txt").read_text().strip()
+game_version = re.search(r'Version="([^"]+)"', (ROOT / "Unity/Assets/Mipt/Scripts/MiptContent.cs").read_text(encoding="utf-8-sig")).group(1)
+save_version = int(re.search(r'public int version=(\d+), minute=', (ROOT / "Unity/Assets/Mipt/Scripts/MiptModel.cs").read_text(encoding="utf-8-sig")).group(1))
 for source in [ROOT / "README.md", *sorted((ROOT / "docs").rglob("*.md"))]:
     text = source.read_text(encoding="utf-8-sig")
     for raw in re.findall(r"\[[^\]]+\]\(([^)]+)\)", text):
@@ -46,14 +48,14 @@ for name, lower, upper in [("production-pipeline", 8, 15), ("defense-brief", 1, 
 envelope = json.loads((ROOT / "docs/demo/before-math.json").read_text(encoding="utf-8"))
 digest = hashlib.sha256(envelope["state"].encode("utf-8")).hexdigest().upper()
 state = json.loads(envelope["state"])
-if envelope["version"] != 3 or envelope["digest"] != digest or state["version"] != 3:
+if envelope["version"] != save_version or envelope["digest"] != digest or state["version"] != save_version:
     errors.append("Demo save version or SHA-256 is invalid")
 math = next(course for course in state["courses"] if course["id"] == "math")
 if state["location"] != "study" or state["health"] != 100 or state["phase"] != "playing" or state["minute"] != 3360 or math["homework"] != 1 or math["knowledge"] != 5 or state["skills"] or not {"m1", "m2"} <= set(state["attended"]):
     errors.append("Demo does not start at the documented Wednesday preparation point")
 
 report = json.loads((ROOT / "docs/native-model-checks.json").read_text(encoding="utf-8"))
-if report["version"] != version or report["failed"] != 0:
+if report["version"] != game_version or report["failed"] != 0:
     errors.append("Native test report version/failure mismatch")
 for filename in ["README.md", "docs/submission.md", "docs/build-readme.md"]:
     content=(ROOT / filename).read_text(encoding="utf-8-sig")
