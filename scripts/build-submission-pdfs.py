@@ -7,6 +7,7 @@ from pathlib import Path
 from html import escape, unescape
 from html.parser import HTMLParser
 import os
+import argparse
 import json
 import posixpath
 import re
@@ -58,8 +59,6 @@ STYLES = {
     "h3": ParagraphStyle("h3", fontName="BodyBold", fontSize=11.5, leading=15, textColor=GREEN, spaceBefore=9, spaceAfter=7, keepWithNext=True),
     "cell": ParagraphStyle("cell", fontName="Body", fontSize=8.6, leading=11.7, textColor=INK),
     "small": ParagraphStyle("small", fontName="Body", fontSize=8.2, leading=11, textColor=INK, spaceAfter=5),
-    "brief": ParagraphStyle("brief", fontName="Body", fontSize=9, leading=12.4, textColor=INK, spaceAfter=6),
-    "briefhead": ParagraphStyle("briefhead", fontName="BodyBold", fontSize=11, leading=14, textColor=GREEN, spaceBefore=6, spaceAfter=6),
 }
 
 
@@ -159,43 +158,80 @@ def production():
 
 class BriefParser(HTMLParser):
     def __init__(self):
-        super().__init__(); self.sections = []; self.current = None; self.tag = None; self.parts = []
+        super().__init__()
+        self.blocks = []
+        self.in_main = False
+        self.tag = None
+        self.css_class = ""
+        self.parts = []
+        self.link_target = None
+
     def handle_starttag(self, tag, attrs):
-        if tag == "section":
-            self.current = {"title": "", "body": []}
-        if self.current is not None and tag in ("h2", "p", "li"):
-            self.tag = tag; self.parts = []
+        attrs = dict(attrs)
+        if tag == "main":
+            self.in_main = True
+        if not self.in_main:
+            return
+        if self.tag is None and tag in ("h1", "h2", "h3", "p"):
+            self.tag = tag
+            self.css_class = attrs.get("class", "")
+            self.parts = []
+        elif self.tag is not None:
+            if tag in ("strong", "b"):
+                self.parts.append("**")
+            elif tag == "code":
+                self.parts.append("`")
+            elif tag == "a":
+                self.link_target = attrs.get("href", "")
+                self.parts.append("[")
+
     def handle_data(self, data):
-        if self.current is not None and self.tag:
+        if self.tag:
             self.parts.append(data)
+
     def handle_endtag(self, tag):
-        if self.current is not None and tag == self.tag:
+        if self.tag and tag == self.tag:
             value = "".join(self.parts).strip()
-            if tag == "h2": self.current["title"] = value
-            elif value: self.current["body"].append(("• " if tag == "li" else "") + value)
+            if value:
+                self.blocks.append((tag, self.css_class, value))
             self.tag = None
-        if tag == "section" and self.current is not None:
-            self.sections.append(self.current); self.current = None
+        elif self.tag:
+            if tag in ("strong", "b"):
+                self.parts.append("**")
+            elif tag == "code":
+                self.parts.append("`")
+            elif tag == "a" and self.link_target is not None:
+                self.parts.append("](" + self.link_target + ")")
+                self.link_target = None
+        if tag == "main":
+            self.in_main = False
 
 
 def brief():
-    parser = BriefParser(); parser.feed((ROOT / "docs/defense-brief.html").read_text(encoding="utf-8"))
-    def section(index):
-        item = parser.sections[index]
-        return [p(item["title"], "briefhead")] + [p(t, "brief") for t in item["body"]]
-    doc = SimpleDocTemplate(str(OUT / "defense-brief.pdf"), pagesize=A4, leftMargin=38, rightMargin=38, topMargin=31, bottomMargin=31, title="МФТИ - Лист защиты A4", author="dimapchik")
-    story = [p(f"ЛИСТ ЗАЩИТЫ / {VERSION} / 14.12.2026", "small"), p("МФТИ / Учебная неделя", "h1"), p("RPG о студенческом выживании. Windows x64, Unity, клавиатура и мышь.", "brief")]
-    story += section(0)
-    # Pair related source sections for the printable one-page layout.
-    for a, b in [(1, 2), (3, 4), (5, 6), (8, 9)]:
-        table = Table([[section(a), section(b)]], colWidths=[(WIDTH-76)/2]*2)
-        table.setStyle(TableStyle([("VALIGN",(0,0),(-1,-1),"TOP"),("LEFTPADDING",(0,0),(0,0),0),("RIGHTPADDING",(0,0),(0,0),12),("LEFTPADDING",(1,0),(1,0),12),("RIGHTPADDING",(1,0),(1,0),0),("TOPPADDING",(0,0),(-1,-1),0),("BOTTOMPADDING",(0,0),(-1,-1),3)]))
-        story.append(table)
-    story += section(7)
-    story += [Spacer(1, 6), p(f"[Комплект сдачи v{VERSION}]({RELEASE})", "small"), p("Запуск короткого показа: кнопка «Короткое демо» в главном меню. Полная неделя доступна с понедельника.", "small")]
+    parser = BriefParser()
+    parser.feed((ROOT / "docs/defense-brief.html").read_text(encoding="utf-8"))
+    black = colors.HexColor("#171717")
+    styles = {
+        "p": ParagraphStyle("summary-body", fontName="Body", fontSize=10.5, leading=14.15, textColor=black, spaceAfter=6.2),
+        "h1": ParagraphStyle("summary-title", fontName="Body", fontSize=23, leading=27, textColor=black, spaceAfter=10),
+        "h2": ParagraphStyle("summary-heading", fontName="BodyBold", fontSize=11.5, leading=15, textColor=black, spaceBefore=5, spaceAfter=5, keepWithNext=True),
+        "h3": ParagraphStyle("summary-pattern", fontName="BodyBold", fontSize=10.5, leading=14.15, textColor=black, spaceBefore=2, spaceAfter=3, keepWithNext=True),
+        "meta": ParagraphStyle("summary-meta", fontName="Body", fontSize=9, leading=12, textColor=colors.HexColor("#525252"), spaceAfter=10),
+        "status": ParagraphStyle("summary-status", fontName="Body", fontSize=9.5, leading=12.8, textColor=colors.HexColor("#454545"), spaceAfter=6),
+        "footer": ParagraphStyle("summary-footer", fontName="Body", fontSize=8.5, leading=11.5, textColor=colors.HexColor("#525252"), spaceBefore=8),
+    }
+    doc = SimpleDocTemplate(str(OUT / "defense-brief.pdf"), pagesize=A4, leftMargin=54, rightMargin=54, topMargin=51, bottomMargin=51, title="МФТИ - Выжимка A4", author="dimapchik")
+    story = [Paragraph(inline(text), styles.get(css_class, styles[tag])) for tag, css_class, text in parser.blocks]
     doc.build(story)
 
 
 if __name__ == "__main__":
-    production(); brief()
-    print("Created output/pdf/production-pipeline.pdf and output/pdf/defense-brief.pdf")
+    options = argparse.ArgumentParser(description=__doc__)
+    options.add_argument("--only", choices=("production", "brief"), help="Build one PDF without changing the other")
+    args = options.parse_args()
+    if args.only != "brief":
+        production()
+        print("Created output/pdf/production-pipeline.pdf")
+    if args.only != "production":
+        brief()
+        print("Created output/pdf/defense-brief.pdf")
