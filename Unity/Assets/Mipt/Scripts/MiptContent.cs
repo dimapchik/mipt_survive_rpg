@@ -47,12 +47,42 @@ namespace MiptRpg
         public string id,npc,text; public Reply[] replies;
         public Dialogue(string id,string npc,string text,params Reply[] replies) {this.id=id;this.npc=npc;this.text=text;this.replies=replies;}
     }
+    public sealed class QuestGoal
+    {
+        public string command,id,label; public int count;
+        public QuestGoal(string command,string id,string label,int count=1)
+        {this.command=command;this.id=id;this.label=label;this.count=count;}
+    }
+    public sealed class SideQuest
+    {
+        public string id,npc,title,description,thanks; public int xp,money,apples; public QuestGoal[] goals;
+        public SideQuest(string id,string npc,string title,string description,string thanks,int xp,int money,int apples,params QuestGoal[] goals)
+        {this.id=id;this.npc=npc;this.title=title;this.description=description;this.thanks=thanks;this.xp=xp;this.money=money;this.apples=apples;this.goals=goals;}
+    }
     public static class Content
     {
-        public const string Version="0.4.0";
+        public const string Version="0.5.0";
         public const int EndOfWeek=6*1440+1320;
         public static readonly string[] Days={"Понедельник","Вторник","Среда","Четверг","Пятница","Суббота","Воскресенье"};
         public static readonly string[] ShortDays={"ПН","ВТ","СР","ЧТ","ПТ","СБ","ВС"};
+        public static readonly SideQuest[] Quests={
+            new SideQuest("study_help","asya","Разобраться и объяснить",
+                "Поможешь мне проверить план самостоятельной подготовки? Дважды разбери материал по любым незакрытым предметам, а потом расскажи, как прошло.",
+                "Теперь ты умеешь не только переписывать, но и разбирать материал. Спасибо за помощь!",30,40,0,
+                new QuestGoal("Study","","Разобрать материал по любому незакрытому предмету",2)),
+            new SideQuest("film_club","liza","Первое заседание киноклуба",
+                "Нам нужен ещё один зритель! Посмотри фильм в общаге после того, как возьмёшь задание, и возвращайся обсудить впечатления.",
+                "Отличный вечер! В следующий раз вместе выберем фильм.",20,25,0,
+                new QuestGoal("Film","","Посмотреть фильм в общаге")),
+            new SideQuest("friendly_match","sasha","Товарищеский матч",
+                "Тимур давно не выбирался из задач. Пообщайся с ним на площадке и сыграй один матч. Порядок не важен; потом зайди ко мне.",
+                "Спасибо! Теперь у команды есть и игрок, и болельщик.",30,40,0,
+                new QuestGoal("Chat","timur","Пообщаться с Тимуром на площадке · 40 мин"),
+                new QuestGoal("Football","","Сыграть в футбол · 90 мин")),
+            new SideQuest("apple_for_games","sonya","Перекус к настолкам",
+                "Принесёшь яблоко к вечерним настолкам? Можно подобрать его в общаге или купить в буфете / автомате. При сдаче я заберу одно яблоко из рюкзака.",
+                "Спасибо за перекус! Вот деньги за яблоко и небольшая благодарность.",20,35,1)
+        };
         public static readonly Course[] Courses={
             new Course("math","Матанализ","Два листка задач и устный зачёт",2,22),
             new Course("cpp","Разработка на C++","Два задания на C++ и защита кода",4,24),
@@ -199,6 +229,8 @@ namespace MiptRpg
             new Dialogue("timur.advice","timur","Конечно. Разговор поднимает настроение, а в общаге можно отдохнуть или посмотреть фильм.",new Reply("Спасибо, учту.","timur.root")),
             new Dialogue("timur.story","timur","При энергии, концентрации или настроении не выше 20 длительные действия вредят здоровью. Отдыхать лучше заранее.",new Reply("Понятно.","timur.root"))
         };
+        public static SideQuest Quest(string id) {return Quests.FirstOrDefault(q=>q.id==id);}
+        public static SideQuest QuestForNpc(string npc) {return Quests.FirstOrDefault(q=>q.npc==npc);}
         public static Location Location(string id) { return Locations.FirstOrDefault(l=>l.id==id); }
         public static Course Course(string id) { return Courses.FirstOrDefault(c=>c.id==id); }
         public static Place Place(string id) { return Places.FirstOrDefault(p=>p.id==id); }

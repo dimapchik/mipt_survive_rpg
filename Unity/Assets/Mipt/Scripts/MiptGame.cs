@@ -27,7 +27,7 @@ namespace MiptRpg
         readonly List<Rect> walls=new List<Rect>();
         readonly Queue<Vector3> route=new Queue<Vector3>();
         GUIStyle text,small,title,heading,button,muted,center;
-        Font font; Vector2 scroll; string courseMode="",saveNotice="";
+        Font font; Vector2 scroll; string courseMode="",saveNotice="",selectedQuest="";
         float scale=1,ox,oy,lastSave; bool started;
         static readonly Color Ink=new Color(.13f,.23f,.23f),Green=new Color(.24f,.40f,.33f),Paper=new Color(.96f,.97f,.92f),Gold=new Color(.82f,.68f,.40f);
         void Awake()
@@ -141,6 +141,7 @@ namespace MiptRpg
         void Close()
         {
             if(Modal=="intro"||Modal=="result")return;
+            if(Modal=="quest"){Open("dialogue");return;}
             if(Modal=="dialogue"&&Model.State.dialogueNode!="")Do("CloseTalk");
             Modal="";courseMode="";
         }
@@ -168,6 +169,7 @@ namespace MiptRpg
                 if(k.jKey.wasPressedThisFrame)Open("courses");
                 if(k.kKey.wasPressedThisFrame)Open("skills");
                 if(k.iKey.wasPressedThisFrame)Open("inventory");
+                if(k.qKey.wasPressedThisFrame)Open("quests");
                 if(k.eKey.wasPressedThisFrame)Interact();
             }
             if(Modal!="")return;
@@ -246,6 +248,29 @@ namespace MiptRpg
             Model.State.health=1;Model.State.energy=20;Do("Wait","",15);
             check(Model.State.phase=="lost"&&Modal=="result"&&!Do("Travel","dorm"),"Health loss opens terminal screen");
             yield return CaptureTour(directory,"health-loss");
+            NewWeek();Open("quests");yield return CaptureTour(directory,"quests-empty");
+            at("liza");Do("Talk","liza");Open("dialogue");yield return CaptureTour(directory,"quest-dialogue");
+            selectedQuest="film_club";Open("quest");yield return CaptureTour(directory,"quest-offer");
+            check(Do("AcceptQuest","film_club")&&Model.State.quests.Count==1,"NPC grants a side quest in dialogue");
+            at("cinema");Do("Film");Open("quests");
+            check(Model.QuestReady("film_club"),"Quest journal tracks a completed objective");
+            yield return CaptureTour(directory,"quests-ready");
+            at("liza");Do("Talk","liza");selectedQuest="film_club";Open("quest");
+            yield return CaptureTour(directory,"quest-turn-in");
+            int rewardMoney=Model.State.money;Do("ClaimQuest","film_club");
+            check(Model.QuestProgress("film_club").claimed&&Model.State.money==rewardMoney+25,"NPC delivers the quest reward once");
+            yield return CaptureTour(directory,"quest-completed");
+            Model.Replace(SaveData.Decode(SaveData.Encode(Model.State)));Open("quests");
+            check(Model.QuestProgress("film_club").claimed&&!Do("ClaimQuest","film_club"),"Completed side quest survives reload without duplicate reward");
+            at("sonya");Do("Talk","sonya");Do("AcceptQuest","apple_for_games");
+            Travel("study");at("asya");Do("Talk","asya");Do("AcceptQuest","study_help");
+            at("desk");Do("Study","math");
+            Travel("field");at("sasha");Do("Talk","sasha");Do("AcceptQuest","friendly_match");
+            Open("quests");yield return CaptureTour(directory,"quests-multiple");scroll=new Vector2(0,350);yield return CaptureTour(directory,"quests-scroll");
+            check(Model.State.quests.Count==4,"Journal lists all accepted and completed quests");
+            Travel("dorm");at("apple");Do("Pickup","apple");at("sonya");Do("Talk","sonya");selectedQuest="apple_for_games";Open("quest");
+            yield return CaptureTour(directory,"quest-delivery");
+            check(Do("ClaimQuest","apple_for_games")&&Model.State.apple==0,"Delivery consumes an item in the rendered game");
             StartDemo();
             check(demoMode&&DemoStep==0&&Model.State.minute==3360,"Demo starts from legal Wednesday state");
             yield return CaptureTour(directory,"demo-start");
@@ -477,7 +502,8 @@ namespace MiptRpg
             Label(new Rect(1080,356,320,26),"Продуктивность: "+Model.Productivity+"%",heading);
             Label(new Rect(1080,386,320,34),Model.Productivity==100?"Показатели выше 35: обычный темп.":Model.Productivity==75?"Подготовка дольше; пара даёт меньше знаний.":"Критическое состояние: подготовка вдвое дольше.",small);
             Box(new Rect(28,114,995,49),Paper);
-            Label(new Rect(42,123,740,30),Content.Location(s.location).name+" · отдельная локация",heading);
+            Label(new Rect(42,123,565,30),Content.Location(s.location).name+" · отдельная локация",heading);
+            Btn(new Rect(620,120,190,37),"Задания [Q] · "+s.quests.Count(p=>!p.claimed),()=>Open("quests"),started);
             Btn(new Rect(823,120,190,37),"Карта кампуса [M]",()=>Open("map"),started);
             Label(new Rect(1080,426,320,28),"Бюджет: "+s.money+" ₽   ·   Рюкзак: "+Model.InventoryCount+"/8",small);
             if(demoMode)DrawDemoGuide();else
@@ -502,8 +528,8 @@ namespace MiptRpg
             var near=Model.Nearest();
             Label(new Rect(36,767,705,30),near==null?"Клик по земле или WASD — перемещение":near.name,heading);
             Btn(new Rect(778,767,245,40),"Взаимодействовать [E]",Interact,started&&s.phase=="playing"&&near!=null,true);
-            Label(new Rect(36,808,980,28),Notice,small);
-            Label(new Rect(36,845,980,25),"WASD / стрелки / клик — идти   ·   E — действие   ·   N — неделя   ·   J — предметы   ·   K — навыки   ·   I — рюкзак",muted);
+            Label(new Rect(36,808,980,42),Notice,small);
+            Label(new Rect(36,855,980,20),"WASD / стрелки / клик — идти   ·   E — действие   ·   N — неделя   ·   J — предметы   ·   K — навыки   ·   I — рюкзак   ·   Q — задания",muted);
         }
         void WorldText(Vector3 world,string value,bool selected=false)
         {
@@ -521,6 +547,14 @@ namespace MiptRpg
             {
                 if(p.kind=="pickup"&&Model.State.collected.Contains(p.id))continue;
                 string label=p.name.Split('·')[0].Trim();
+                var quest=Content.QuestForNpc(p.id);
+                if(quest!=null)
+                {
+                    var progress=Model.QuestProgress(quest.id);
+                    if(Model.QuestReady(quest.id))label="! "+label+" · сдать";
+                    else if(Model.QuestAvailable(quest.id))label="? "+label+" · задание";
+                    else if(progress!=null&&!progress.claimed)label=label+" · задание";
+                }
                 WorldText(new Vector3(p.x,2.1f,p.z),label,near!=null&&near.id==p.id);
             }
         }
@@ -534,6 +568,8 @@ namespace MiptRpg
                 case "courses":return courseMode=="Group"?"Совместная подготовка":"Предметы, задания и дедлайны";
                 case "skills":return "Дерево прокачки";
                 case "inventory":return "Рюкзак";
+                case "quests":return "Задания от NPC";
+                case "quest":return Content.Quest(selectedQuest)?.title??"Задание";
                 case "interaction":return Content.Place(SelectedPlace).name;
                 case "dialogue":return Content.Place(Model.State.dialogueNpc)?.name??"Разговор";
                 case "result":return Model.State.phase=="won"?"Неделя закрыта!":"Итог учебной недели";
@@ -556,6 +592,8 @@ namespace MiptRpg
                 case "courses":DrawCourses();break;
                 case "skills":DrawSkills();break;
                 case "inventory":DrawInventory();break;
+                case "quests":DrawQuests();break;
+                case "quest":DrawQuestOffer();break;
                 case "interaction":DrawInteraction();break;
                 case "dialogue":DrawDialogue();break;
                 case "result":DrawResult();break;
@@ -572,7 +610,7 @@ namespace MiptRpg
         {
             Label(new Rect(175,202,1090,235),
                 "Ты первокурсник. Закрой матанализ в среду, разработку на C++ в пятницу и программирование в воскресенье.\n\nДля каждого предмета нужны минимум 2 посещения и 2 домашних задания. Это допуск, но не гарантия балла: нужны знания и навыки. Затем — защита в свой день с 09:00 до 18:00. Ответ занимает час.\n\nУчёба тратит силы. Сон, разговоры, футбол и кино помогают восстановиться. Получай опыт, открывай связанные навыки и планируй неделю по расписанию.",text);
-            Label(new Rect(175,440,1090,82),"WASD / стрелки или клик по земле — идти. E — взаимодействие. M — карта локаций, N — расписание, J — предметы, K — дерево навыков, I — рюкзак. Чтение, ходьба и переходы не тратят игровое время.",text);
+            Label(new Rect(175,440,1090,82),"WASD / стрелки или клик по земле — идти. E — взаимодействие. M — карта локаций, N — расписание, J — предметы, K — дерево навыков, I — рюкзак, Q — задания от NPC. Чтение, ходьба и переходы не тратят игровое время.",text);
             Btn(new Rect(175,545,1070,54),"Короткое демо · подготовка и зачёт · отдельное сохранение",StartDemo,true,true);
             Btn(new Rect(175,617,500,54),"Начать новую неделю",()=>{if(SaveData.HasSave)Open("restart");else NewWeek();},true,true);
             Btn(new Rect(699,617,500,54),"Продолжить сохранение",Load,SaveData.HasSave);
@@ -691,7 +729,7 @@ namespace MiptRpg
             var id=SelectedPlace;bool canTalk=Content.Dialogue(id+".root")!=null;
             Label(new Rect(175,190,1080,50),"Выбери действие. Цена показана заранее; ходьба и чтение времени не требуют.",muted);
             int row=0;
-            if(canTalk)ActionRow(row++,"Поговорить","Разветвлённый разговор с выбором реплик. Первый полезный совет занимает 10 минут и даёт опыт.",()=>{if(Do("Talk",id))Open("dialogue");});
+            if(canTalk)ActionRow(row++,Content.QuestForNpc(id)!=null?"Поговорить · задание":"Поговорить","Разветвлённый разговор с выбором реплик. Первый полезный совет занимает 10 минут и даёт опыт.",()=>{if(Do("Talk",id))Open("dialogue");});
             if(id=="asya"||id=="desk")ActionRow(row++,"Выбрать предмет для подготовки","ДЗ: "+Model.PreparationMinutes(60)+" мин, −16 энергии, −10 концентрации, −8 настроения. Материал: "+Model.PreparationMinutes(45)+" мин, −14 / −12 / −6. Время учитывает продуктивность "+Model.Productivity+"%.",()=>{courseMode="";Open("courses");},true,true);
             if(id=="lecturer")
             {
@@ -738,8 +776,66 @@ namespace MiptRpg
             for(int i=0;i<node.replies.Length;i++)
             {
                 int choice=i;var reply=node.replies[i];
-                Btn(new Rect(175,425+i*65,1070,54),reply.text,()=>{Do("Reply","",choice);if(Model.State.phase=="playing"&&Model.State.dialogueNode=="")Modal="interaction";},true,i==0);
+                Btn(new Rect(175,400+i*58,1070,50),reply.text,()=>{Do("Reply","",choice);if(Model.State.phase=="playing"&&Model.State.dialogueNode=="")Modal="interaction";},true,i==0);
             }
+            var quest=Content.QuestForNpc(node.npc);
+            if(quest!=null&&node.id==quest.npc+".root")
+            {
+                var p=Model.QuestProgress(quest.id);
+                string prompt=p==null?"Есть какое-нибудь поручение?":p.claimed?"О выполненном задании":Model.QuestReady(quest.id)?"Я выполнил задание. Забрать награду.":"Как продвигается моё задание?";
+                Btn(new Rect(175,400+node.replies.Length*58,1070,50),prompt,()=>{selectedQuest=quest.id;Open("quest");},true,true);
+            }
+        }
+        string QuestStatus(SideQuest q)
+        {
+            var p=Model.QuestProgress(q.id);
+            return p==null?(Model.QuestAvailable(q.id)?"Ещё не принято":"Недоступно: нет открытых предметов"):p.claimed?"ВЫПОЛНЕНО":Model.QuestReady(q.id)?"ЦЕЛИ ВЫПОЛНЕНЫ · вернись к заказчику":"В процессе";
+        }
+        string QuestObjectives(SideQuest q)
+        {
+            var p=Model.QuestProgress(q.id);
+            var lines=q.goals.Select((goal,i)=>goal.label+" · "+(p==null?0:p.counts[i])+"/"+goal.count).ToList();
+            if(q.apples>0)lines.Add("Передать яблоко из рюкзака · "+(p!=null&&p.claimed?q.apples:Math.Min(Model.State.apple,q.apples))+"/"+q.apples);
+            return string.Join("\n",lines);
+        }
+        void DrawQuestOffer()
+        {
+            var q=Content.Quest(selectedQuest);
+            if(q==null||Model.State.dialogueNpc!=q.npc){Open("dialogue");return;}
+            var p=Model.QuestProgress(q.id);
+            Box(new Rect(175,205,1070,160),new Color(.88f,.92f,.85f));
+            Label(new Rect(196,225,1025,125),p!=null&&p.claimed?q.thanks:q.description,new GUIStyle(text){fontSize=20});
+            Label(new Rect(175,383,1070,35),QuestStatus(q),heading);
+            Label(new Rect(175,430,1070,84),QuestObjectives(q),text);
+            Label(new Rect(175,529,1070,35),"Награда: "+q.xp+" опыта и "+q.money+" ₽ · один раз за неделю.",heading);
+            Label(new Rect(175,575,1070,45),q.apples>0?"Яблоко передаётся только при сдаче. Если съесть его раньше, понадобится другое.":"Засчитываются только успешные действия после получения задания. Вернись к NPC за наградой.",small);
+            string label=p==null?"Взять задание":p.claimed?"Награда получена":Model.QuestReady(q.id)?"Сдать задание и получить награду":"Цели ещё не выполнены";
+            Btn(new Rect(175,638,510,54),label,()=>Do(p==null?"AcceptQuest":"ClaimQuest",q.id),
+                p==null?Model.QuestAvailable(q.id):Model.QuestReady(q.id),true);
+            Btn(new Rect(705,638,540,54),"Вернуться к разговору",()=>Open("dialogue"));
+        }
+        void DrawQuests()
+        {
+            var quests=Model.State.quests.OrderBy(p=>p.claimed).ThenBy(p=>p.acceptedMinute).ToArray();
+            Label(new Rect(175,190,1070,42),"Задания необязательны. Награду выдаёт заказчик после выполнения целей. ? — есть поручение; ! — можно сдать.",small);
+            if(quests.Length==0)
+            {
+                Label(new Rect(175,275,1070,90),"Пока заданий нет. Поговори с Асей в боталке, Лизой или Соней в общаге, Сашей на футбольной площадке.",heading);
+                Btn(new Rect(175,407,460,54),"Открыть карту кампуса",()=>Open("map"));return;
+            }
+            scroll=GUI.BeginScrollView(new Rect(175,242,1090,460),scroll,new Rect(0,0,1060,quests.Length*190));
+            for(int i=0;i<quests.Length;i++)
+            {
+                var p=quests[i];var q=Content.Quest(p.id);float y=i*190;
+                Box(new Rect(0,y,1040,178),new Color(.90f,.93f,.87f));
+                Label(new Rect(16,y+10,740,30),q.title,heading);
+                Label(new Rect(16,y+46,740,25),Content.Place(q.npc).name+" · "+Content.Location(Content.Place(q.npc).location).name,small);
+                Label(new Rect(16,y+73,740,24),QuestStatus(q),small);
+                Label(new Rect(16,y+99,730,48),QuestObjectives(q),small);
+                Label(new Rect(16,y+147,740,24),(p.claimed?"Получено: ":"Награда: ")+q.xp+" опыта, "+q.money+" ₽",small);
+                Btn(new Rect(784,y+54,238,54),"К заказчику",()=>GoTo(q.npc),!p.claimed);
+            }
+            GUI.EndScrollView();
         }
         void DrawPause()
         {
@@ -763,9 +859,9 @@ namespace MiptRpg
         }
         void DrawHelp()
         {
-            string help="Цель — закрыть три предмета до своих дедлайнов. Математика: среда, разработка на C++: пятница, программирование: воскресенье. Защиты доступны в указанный день с 09:00 до 18:00; на ответ нужен час.\n\nНа каждый предмет нужны минимум два посещения и две домашние работы. Посещение засчитывается только через действие у NPC в аудитории. Допуск: за 15 минут до начала и не позже 15 минут после. Самостоятельная работа не заменяет пары. Одни обязательные пары и ДЗ дают максимум 18 баллов без навыков; пороги зачётов 22 / 24 / 26. Навыки экономят подготовку, но можно пройти и без них за счёт дополнительных занятий.\n\nУчись в боталке и у Аси, раз в день готовься с Лёвой. Читай реплики NPC, открывай ветки навыков за опыт. Кино и футбол — разные способы восстановления. Ноль здоровья, энергии, концентрации или настроения — проигрыш. Минимальный показатель ≤35: продуктивность 75%; ≤15: 50%. Подготовка дольше, пары дают меньше знаний и опыта. При энергии, концентрации или настроении ≤20 каждые 15 мин действия отнимают 1 здоровье (с округлением вверх). Сон и отдых восстанавливают здоровье.\n\nM — карта и переход между отдельными локациями. Клик по земле строит маршрут. WASD / стрелки отменяют маршрут. E — взаимодействие, N — неделя, J — предметы, K — навыки, I — рюкзак, Esc — закрыть окно. Чтение и ходьба не тратят время.\n\nСон восстанавливает только 12 настроения: общение и досуг эффективнее при учебной усталости. Сон в общежитии переводит к следующему дню. Он учитывает пропущенные пары и просроченные задания. Долг по одному предмету позволяет доиграть неделю, но для победы нужно закрыть все три.\n\nF5 — сохранить; F9 — загрузить. Автосейв после действий, при потере фокуса и каждые восемь секунд. Сейвы v3. Сохранение 0.2 переносится автоматически с сохранением прогресса; исходный файл остаётся целым.";
-            scroll=GUI.BeginScrollView(new Rect(175,202,1070,492),scroll,new Rect(0,0,1040,880));
-            Label(new Rect(0,0,1020,870),help,text);GUI.EndScrollView();
+            string help="Цель — закрыть три предмета до своих дедлайнов. Математика: среда, разработка на C++: пятница, программирование: воскресенье. Защиты доступны в указанный день с 09:00 до 18:00; на ответ нужен час.\n\nНа каждый предмет нужны минимум два посещения и две домашние работы. Посещение засчитывается только через действие у NPC в аудитории. Допуск: за 15 минут до начала и не позже 15 минут после. Самостоятельная работа не заменяет пары. Одни обязательные пары и ДЗ дают максимум 18 баллов без навыков; пороги зачётов 22 / 24 / 26. Навыки экономят подготовку, но можно пройти и без них за счёт дополнительных занятий.\n\nУчись в боталке и у Аси, раз в день готовься с Лёвой. Читай реплики NPC, открывай ветки навыков за опыт. Кино и футбол — разные способы восстановления. Ноль здоровья, энергии, концентрации или настроения — проигрыш. Минимальный показатель ≤35: продуктивность 75%; ≤15: 50%. Подготовка дольше, пары дают меньше знаний и опыта. При энергии, концентрации или настроении ≤20 каждые 15 мин действия отнимают 1 здоровье (с округлением вверх). Сон и отдых восстанавливают здоровье.\n\nM — карта и переход между отдельными локациями. Клик по земле строит маршрут. WASD / стрелки отменяют маршрут. E — взаимодействие, N — неделя, J — предметы, K — навыки, I — рюкзак, Q — задания от NPC, Esc — закрыть окно. Чтение и ходьба не тратят время.\n\nСон восстанавливает только 12 настроения: общение и досуг эффективнее при учебной усталости. Сон в общежитии переводит к следующему дню. Он учитывает пропущенные пары и просроченные задания. Долг по одному предмету позволяет доиграть неделю, но для победы нужно закрыть все три.\n\nF5 — сохранить; F9 — загрузить. Автосейв после действий, при потере фокуса и каждые восемь секунд. Сейвы v4. Сохранения 0.2–0.4 переносятся автоматически; исходные файлы остаются целыми. Задания, их цели и полученные награды сохраняются. За поручением поговори с Асей, Лизой, Соней или Сашей. Задания необязательны; награда выдаётся один раз у заказчика.";
+            scroll=GUI.BeginScrollView(new Rect(175,202,1070,492),scroll,new Rect(0,0,1040,1000));
+            Label(new Rect(0,0,1020,990),help,text);GUI.EndScrollView();
         }
     }
 }

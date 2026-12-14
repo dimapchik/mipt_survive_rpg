@@ -3,6 +3,7 @@ using System.IO;
 using MiptRpg;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
+using UnityEditor.Build;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -70,4 +71,10 @@ public static class MiptBuild
         if(report.summary.result!=BuildResult.Succeeded)throw new Exception("Windows build failed: "+report.summary.result);
         Debug.Log("MIPT Windows build: "+output);
     }
+}
+
+public sealed class MiptBuildVersion : IPreprocessBuildWithReport
+{
+    public int callbackOrder {get {return 0;}}
+    public void OnPreprocessBuild(BuildReport report) {PlayerSettings.bundleVersion=Content.Version;}
 }

@@ -1,7 +1,7 @@
 {
-    "passed": 30,
+    "passed": 39,
     "failed": 0,
-    "version": "0.4.0",
+    "version": "0.5.0",
     "checks": [
         "PASS Weekly schedule has seven days, unique lessons and distinct deadlines",
         "PASS Hardcoded dialogue graph is valid and branches",
@@ -32,7 +32,16 @@
         "PASS Overwork harms health; recovery and food restore it without extra injury",
         "PASS Dorm leisure has distinct costs and cannot run from another room",
         "PASS Old v2 save migrates to C++ and rooms with progress intact",
-        "PASS Strong grades do not bypass health and morale requirements at exams"
+        "PASS Strong grades do not bypass health and morale requirements at exams",
+        "PASS Side quest content has unique NPC owners and valid objectives",
+        "PASS Quests require an in-person owner conversation and reject duplicate acceptance atomically",
+        "PASS Study quest counts only successful work after acceptance and survives event pruning",
+        "PASS Football quest tracks both objectives independently after acceptance",
+        "PASS Delivery consumes one owned item only at turn-in and cannot reuse a consumed apple",
+        "PASS All four quests can be completed and rewards stay claimed after saving",
+        "PASS Old v3 saves migrate to v4 without quests or losing existing progress",
+        "PASS Malformed quest states are rejected without replacing the current game",
+        "PASS Terminal states block quest rewards even when goals are ready"
     ],
     "routes": [
         {
